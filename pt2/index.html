@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Project Roger</title>
+
+<!--
+  PROJECT ROGER — faithful rebuild of the Figma "Prototype" page.
+  7 frames on a fixed 1728x1117 canvas, scaled to the window. All positions,
+  colors, fonts, component variants and assets pulled from the Figma file
+  (key LKJWxISxKJp5tV9XwEc2EC) and the user's reorganized Assets/ folder.
+    f1 Screen/Start Video (5:75) + Form/Container (8:44)
+    f2 Screen/Video Background (99:1329) + Anim/Grid/Dot 1-8
+    f3 Screen/MacBook dot-game (176:1044) — map.gif + path + markers + legend
+    f4 Mark Words (190:1564)
+    f5 Code / Game/Word Highlight (377:1003)
+    f6 Ship (254:1223) — Ship/Frame 5 variants (Barrel..Galleons)
+    f7 Final Page (254:1225)
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fasthand&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --lights:#f7f2eb; --ink-darks:#070d1e; --red:#920000;
+    --panel:rgba(53,74,98,0.8); --panel-border:rgba(247,242,235,0.2);
+  }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; overflow:hidden; background:#000; }
+
+  .f-fast   { font-family:'Fasthand', cursive; }
+  .f-type   { font-family:'American Typewriter','Rockwell',Georgia,serif; }
+  .f-accord { font-family:'Accord Alternate', system-ui, sans-serif; font-weight:300; }
+
+  #stage  { position:fixed; inset:0; background:#05121f; overflow:hidden; }
+  #canvas { position:absolute; left:50%; top:50%; width:1728px; height:1117px; transform-origin:center center; overflow:hidden; z-index:1; box-shadow:0 0 0 9999px #000; }
+  /* ocean bleed: a blurred copy of the sea fills the side margins so it reads full-screen, no black bars */
+  #bleed  { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; pointer-events:none;
+            transform:scale(1.12); filter:blur(40px) brightness(.42) saturate(1.15); }
+
+  .screen { position:absolute; inset:0; display:none; }
+  .screen.is-active { display:block; }
+  .abs { position:absolute; }
+
+  .btn-enter {
+    border:2px solid var(--lights); border-radius:17px; color:var(--lights);
+    background:transparent; font-size:32px; text-align:center; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .2s ease,color .2s ease,transform .12s ease-out;
+  }
+  .btn-enter.ready:hover { background:var(--lights); color:var(--ink-darks); }
+  .btn-enter:active { transform:scale(.97); }
+
+  /* hide every WebKit media control (incl. the big start-playback triangle) on videos */
+  video::-webkit-media-controls-start-playback-button,
+  video::-webkit-media-controls-overlay-play-button,
+  video::-webkit-media-controls-play-button,
+  video::-webkit-media-controls-panel,
+  video::-webkit-media-controls-container,
+  video::-webkit-media-controls {
+    display:none !important; -webkit-appearance:none !important;
+    opacity:0 !important; pointer-events:none !important;
+  }
+
+  video, .bgfill img { object-fit:cover; }
+  .bgfill, .bgfill img, .bgfill video { width:100%; height:100%; }
+
+  /* ── gloss: stroke-only ring shimmer via @property --gp ─────────────────
+     mask-composite:exclude restricts the gradient to the border ring only.
+     One-directional sweep (-40%→140%) with linear timing — no ease slowdown
+     at endpoints, so the light never appears to stall or reverse. The shine
+     is transparent at both extremes so the loop restart is invisible. */
+  /* ── gloss: conic highlight travels fully around the border ring ────────
+     @property --ca lets the browser interpolate the conic start angle so
+     the sector sweeps 0→360° continuously. mask-composite:exclude keeps
+     the glow strictly inside the stroke ring, never leaking into the fill. */
+  @property --ca { syntax:'<angle>'; initial-value:0deg; inherits:false; }
+  @property --hole { syntax:'<length>'; initial-value:150px; inherits:false; }  /* FOG-LAYER animatable clear radius */
+  @property --top-fog { syntax:'<number>'; initial-value:0; inherits:false; }  /* FOG-LAYER top-edge density */
+  @keyframes glossRound { from{ --ca:0deg; } to{ --ca:360deg; } }
+
+  .panel::before, #f2-frame::before, #f6-buy::before {
+    content:''; position:absolute; inset:0; border-radius:inherit;
+    pointer-events:none; z-index:2;
+    padding:2px;
+    background: conic-gradient(from var(--ca) at 50% 50%,
+      transparent 0deg,
+      rgba(255,255,255,.06) 18deg,
+      rgba(255,255,255,.55) 36deg,
+      rgba(255,255,255,.06) 54deg,
+      transparent 72deg,
+      transparent 360deg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    animation: glossRound 6s linear infinite; }
+  #f2-frame::before { padding:3px; animation-delay:-2.2s; }
+  #f6-buy::before   { animation-delay:-1.3s; }
+
+  /* original panel/buy/input styles — untouched */
+  .panel { background:var(--panel); border:2px solid var(--panel-border); border-radius:25px; isolation:isolate; overflow:hidden; }
+
+  /* liquid glass air-bubble blob */
+  .glass-blob {
+    position:absolute;
+    width:75%; height:75%;
+    left:12.5%; top:12.5%;
+    border-radius:50%;
+    background: radial-gradient(ellipse at 50% 45%,
+      rgba(255,255,255,.38) 0%,
+      rgba(255,255,255,.18) 25%,
+      rgba(255,255,255,.06) 55%,
+      transparent 76%);
+    filter:blur(10px);
+    pointer-events:none; z-index:-1; will-change:transform;
+  }
+  /* f6 ship panel — organic blob, x-stretched */
+  #f6-panel > .glass-blob {
+    width:293px; height:222px;
+    left:calc(50% - 146.5px); top:calc(50% - 111px);
+    filter:blur(6px);
+    border-radius: 62% 38% 54% 46% / 44% 58% 42% 56%;
+    animation: blobMorph 9s ease-in-out infinite;
+  }
+  #f6-panel > .glass-blob.small {
+    width:155px; height:118px;
+    left:calc(50% - 77.5px); top:calc(50% - 59px);
+    filter:blur(9px);
+    animation-duration: 6.5s;
+    animation-delay: -2.8s;
+  }
+  @keyframes blobMorph {
+    0%   { border-radius: 62% 38% 54% 46% / 44% 58% 42% 56%; }
+    20%  { border-radius: 40% 60% 43% 57% / 58% 38% 62% 42%; }
+    40%  { border-radius: 55% 45% 62% 38% / 36% 64% 44% 56%; }
+    60%  { border-radius: 46% 54% 38% 62% / 60% 40% 54% 46%; }
+    80%  { border-radius: 50% 50% 58% 42% / 42% 58% 38% 62%; }
+    100% { border-radius: 62% 38% 54% 46% / 44% 58% 42% 56%; }
+  }
+  .key { cursor:pointer; user-select:none; transition:filter .15s ease,transform .12s ease-out; animation:keyBreathe var(--kb-dur,4s) ease-in-out infinite; animation-delay:var(--kb-delay,0s); }
+  .key:hover { filter:brightness(1.35); animation-play-state:paused; }
+  .key:active { transform:scale(.95)!important; }
+  /* f5 keys feel like a real keycap bottoming out: sink down on press, then spring back on release */
+  #codeKeys .key{ transition:filter .15s ease, box-shadow .12s ease, transform .09s cubic-bezier(.34,1.56,.64,1); }
+  #codeKeys .key:active{ transform:translateY(4px) scale(.955)!important; animation-play-state:paused; }
+  #codeKeys .panel.key:active{
+    box-shadow:
+      inset 0 0 0 2px rgba(247,242,235,.16),
+      inset 0 6px 14px rgba(0,0,0,.55),
+      0 0 0 0 rgba(0,0,0,0);
+  }
+  /* press confirm: correct digit pulses gold through the glow machinery; wrong slams a red stroke */
+  #codeKeys .key.kp-correct{ animation:keyGold .42s ease-out; }
+  #codeKeys .key.kp-wrong{ animation:keyWrong .3s steps(1) 2; }
+  @keyframes keyGold{
+    0%{ box-shadow:inset 0 0 0 2px rgba(247,242,235,.22), 0 0 0 0 rgba(247,242,235,0); }
+    40%{ box-shadow:inset 0 0 0 2px rgba(247,242,235,.95), 0 0 30px 9px rgba(247,242,235,.6); }
+    100%{ box-shadow:inset 0 0 0 2px rgba(247,242,235,.22), 0 0 0 0 rgba(247,242,235,0); }
+  }
+  @keyframes keyWrong{
+    0%,100%{ box-shadow:inset 0 0 0 2px rgba(247,242,235,.22); }
+    50%{ box-shadow:inset 0 0 0 3px rgba(192,48,42,.95), 0 0 22px 6px rgba(192,48,42,.5); }
+  }
+  @keyframes keyBreathe {
+    0%,100% { transform:scale(1);     opacity:.88; }
+    50%     { transform:scale(1.028); opacity:1;   }
+  }
+  /* f5 broken-glass key geometry — each key chipped differently */
+  #codeKeys .panel.key {
+    --key-glow: 0;
+    border-radius: 0;
+    border: none;
+    overflow: visible;
+    box-shadow:
+      inset 0 0 0 2px rgba(247,242,235,calc(0.22 + var(--key-glow) * 0.55)),
+      0 0 calc(var(--key-glow) * 32px) calc(var(--key-glow) * 10px) rgba(247,242,235,calc(var(--key-glow) * 0.65));
+    transition: filter .15s ease, box-shadow .12s ease, transform .12s ease-out;
+  }
+  #codeKeys .panel.key::before { border-radius: 25px; }
+  /* unique chip path per key — varied corner, position, and bite depth */
+  /* key 0: tiny chip top-right, shallow tip ~12px deep */
+  #codeKeys .key[data-key="0"] { clip-path: path('M 25,0 L 210,0 L 218,18 L 243,22 L 243,125 Q 243,150 218,150 L 25,150 Q 0,150 0,125 L 0,25 Q 0,0 25,0 Z'); }
+  /* key 1: large chip bottom-left, very deep tip ~40px — huge triangular bite */
+  #codeKeys .key[data-key="1"] { clip-path: path('M 25,0 L 218,0 Q 243,0 243,25 L 243,125 Q 243,150 218,150 L 55,150 L 63,107 L 0,107 L 0,25 Q 0,0 25,0 Z'); }
+  /* key 2: medium chip top-left, tip ~30px deep */
+  #codeKeys .key[data-key="2"] { clip-path: path('M 0,40 L 57,36 L 62,0 L 218,0 Q 243,0 243,25 L 243,125 Q 243,150 218,150 L 25,150 Q 0,150 0,125 L 0,40 Z'); }
+  /* key 3: narrow chip bottom-right, extreme spike ~60px deep */
+  #codeKeys .key[data-key="3"] { clip-path: path('M 25,0 L 218,0 Q 243,0 243,25 L 243,122 L 176,106 L 212,150 L 25,150 Q 0,150 0,125 L 0,25 Q 0,0 25,0 Z'); }
+  /* key 4: two chips — big top-left deep ~35px + hairline bottom-right ~8px */
+  #codeKeys .key[data-key="4"] { clip-path: path('M 0,46 L 64,41 L 68,0 L 218,0 Q 243,0 243,25 L 243,130 L 225,136 L 222,150 L 25,150 Q 0,150 0,125 L 0,46 Z'); }
+  /* key 5: two chips — top-right ~22px + bottom-left ~38px, both medium-deep */
+  #codeKeys .key[data-key="5"] { clip-path: path('M 25,0 L 192,0 L 199,25 L 243,26 L 243,125 Q 243,150 218,150 L 44,150 L 55,111 L 0,108 L 0,25 Q 0,0 25,0 Z'); }
+  /* f4 ship path trail crumbs */
+  .trail-crumb { position:absolute; width:9px; height:9px; border-radius:50%;
+    background:rgba(247,242,235,.7); transform:translate(-50%,-50%);
+    pointer-events:none; z-index:3; animation:crumbFade 2.8s ease-out forwards; }
+  @keyframes crumbFade { 0%{opacity:.7;transform:translate(-50%,-50%) scale(1)} 100%{opacity:0;transform:translate(-50%,-50%) scale(.4)} }
+
+  .field { cursor:pointer; }
+  .field .val { transition:color .15s ease; }
+
+  /* frame 2 dots (Anim/Grid/Dot) — single Dot/dot.png, appear & disappear */
+  .gdot { width:100px; height:100px; cursor:pointer; opacity:0; }
+  .gdot img { width:100%; height:100%; display:block; }
+  @keyframes sonarPing {
+    0%       { opacity:0; transform:scale(0.45); }
+    14%,36%  { opacity:1; transform:scale(1);    }
+    52%,100% { opacity:0; transform:scale(0.45); }
+  }
+  #f2-dots.run .gdot { animation:sonarPing 6s ease-in-out infinite; animation-delay:var(--d,0s); animation-duration:var(--dp,6s); }
+
+  /* frame 4 — UI/Pip word highlights: 0 opacity -> hover state on hover -> click locks
+     to Default (lit), which also reveals the matching word in the right-side list. */
+  .mark { background:rgba(247,242,235,0); border-radius:4px; cursor:pointer;
+          box-decoration-break:clone; -webkit-box-decoration-break:clone;
+          transition:background 200ms linear; }
+  .mark:hover         { background:rgba(247,242,235,0.22); }   /* neutral hint so words are findable */
+  .mark.locked        { background:rgba(255,217,0,0.45); }     /* only MARKED words go yellow */
+  .mark.locked:hover  { background:rgba(255,217,0,0.55); }
+  /* right-side answer list — each hidden until its word is locked on the left */
+  .rword { visibility:hidden; }
+  .rword.show { visibility:visible; }
+
+  /* frame 4 landmark dots — CSS circles (inner blinks alone; rings ripple in on lit) */
+  .dot4 { width:76px; height:76px; position:relative; display:flex; align-items:center; justify-content:center; }
+  .dot4-inner { width:13px; height:13px; border-radius:50%; background:rgba(247,242,235,.85); position:absolute; }
+  .dot4-r { position:absolute; border-radius:50%; border:1.5px solid rgba(247,242,235,.75); opacity:0; transform:scale(0); }
+  .dot4-r2 { width:40px; height:40px; }
+  .dot4-r3 { width:72px; height:72px; border-width:1px; border-color:rgba(247,242,235,.5); }
+  @keyframes pulse { 0%,100% { opacity:.15; } 50% { opacity:.7; } }
+  /* ship rocking on calm water */
+  @keyframes shipRock {
+    0%   { transform:rotate(-3.2deg) translateY(0px); }
+    28%  { transform:rotate(3.5deg)  translateY(-3px); }
+    55%  { transform:rotate(-2.4deg) translateY(1px); }
+    78%  { transform:rotate(2.8deg)  translateY(-2px); }
+    100% { transform:rotate(-3.2deg) translateY(0px); }
+  }
+  #f4-ship-rock { animation:shipRock 3.4s ease-in-out infinite; }
+  @keyframes dotRipple {
+    0%   { opacity:0; transform:scale(0.5); }
+    65%  { opacity:1; transform:scale(1.1); }
+    100% { opacity:1; transform:scale(1); }
+  }
+  #f4-targets .dot4 .dot4-inner { animation:pulse 1.7s ease-in-out infinite; }
+  #f4-targets .dot4.lit .dot4-inner { animation:none; opacity:1; }
+  #f4-targets .dot4.lit .dot4-r2 { animation:dotRipple .6s cubic-bezier(.16,1,.3,1) 0s forwards; }
+  #f4-targets .dot4.lit .dot4-r3 { animation:dotRipple .6s cubic-bezier(.16,1,.3,1) .11s forwards; }
+
+  /* frame 3 markers */
+  .mk { position:absolute; pointer-events:none; }
+  .mk img { width:100%; height:100%; display:block; }
+  @keyframes youGlow { 0%,100%{ filter:drop-shadow(0 0 4px #fff);} 50%{ filter:drop-shadow(0 0 10px #fff);} }
+
+  /* Map/World (283:908): alternate (clipped, shifted +33.33%) -> default on hover, ease-out 300ms */
+  .mapworld { overflow:hidden; }
+  .mapworld .mw-inner { position:absolute; inset:0; overflow:hidden; transform:translateX(33.33%); transition:transform .3s ease-out; }
+  @media (hover:hover) and (pointer:fine){ .mapworld:hover .mw-inner { transform:translateX(0); } }
+  .mapworld img { position:absolute; height:180.45%; left:-9.16%; top:-39.87%; width:118.89%; max-width:none; }
+
+  .wave { cursor:pointer; background:transparent; border:0; padding:0; transition:filter .15s ease-out; }
+  .wave:hover { filter:brightness(1.4); }
+
+  /* word7->word8->word9 dissolve (ease-in 300ms) */
+  .dissolve { transition:opacity .3s cubic-bezier(.16,1,.3,1); }
+
+  /* ================= PT2 — "Dead Reckoning" upgrade ================= */
+  :root{
+    /* monochrome system: --lights is the ONLY text/ink colour. amber tokens removed. */
+    --ink-glow:rgba(247,242,235,.5); --blood:rgba(146,0,0,.85);
+    --ease-out:cubic-bezier(.16,1,.3,1); --ease-os:cubic-bezier(.34,1.2,.64,1);
+  }
+  @property --vig-a{ syntax:'<number>'; inherits:true; initial-value:.55; }
+
+  /* grain + lantern vignette — above content, never block clicks */
+  #canvas::before{ content:''; position:absolute; inset:0; z-index:90; pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity:.05; mix-blend-mode:overlay; animation:grain .5s steps(4) infinite; }
+  @keyframes grain{ 0%{transform:translate(0,0)}25%{transform:translate(-2%,1%)}50%{transform:translate(1%,-2%)}75%{transform:translate(-1%,2%)}100%{transform:translate(2%,-1%)} }
+  #canvas::after{ content:''; position:absolute; inset:0; z-index:91; pointer-events:none;
+    background:radial-gradient(ellipse 78% 78% at 50% 50%, transparent 36%, rgba(0,0,0,var(--vig-a)) 100%);
+    transition:--vig-a .8s ease; }
+
+  /* compass cursor — 1.5× bigger */
+  @media (pointer:fine){ html, body, #stage, #stage *{ cursor:none !important; } }
+  #rcursor{ position:fixed; left:0; top:0; width:45px; height:45px; z-index:99; pointer-events:none; will-change:transform; }
+  #rcursor svg{ display:block; width:45px; height:45px; margin:-22.5px 0 0 -22.5px; }
+  #rcursor .nd{ transform-origin:50% 50%; transform-box:fill-box; }
+  #rcursor.bet-glow svg{ filter:drop-shadow(0 0 14px rgba(247,242,235,.8)) drop-shadow(0 0 6px rgba(192,48,42,.7)); }
+
+  /* FOG-LAYER START — storm fog above all content, below cursor; clears at cursor + thins per frame */
+  #fog-layer{
+    position:fixed; inset:0; z-index:98; pointer-events:none;
+    overflow:hidden; opacity:1; transition:opacity 1.1s ease, --hole 1.1s ease, --top-fog 1.1s ease;
+    --cx:50%; --cy:50%; --hole:150px; --top-fog:0;
+    -webkit-mask-image:
+      linear-gradient(to top, #000 0%, rgba(0,0,0,.82) 28%, rgba(0,0,0,calc(.45 + var(--top-fog)*.45)) 52%, rgba(0,0,0,calc(.18 + var(--top-fog)*.6)) 76%, rgba(0,0,0,var(--top-fog)) 100%),
+      radial-gradient(circle var(--hole) at var(--cx) var(--cy), transparent 0%, transparent 42%, #000 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to top, #000 0%, rgba(0,0,0,.82) 28%, rgba(0,0,0,calc(.45 + var(--top-fog)*.45)) 52%, rgba(0,0,0,calc(.18 + var(--top-fog)*.6)) 76%, rgba(0,0,0,var(--top-fog)) 100%),
+      radial-gradient(circle var(--hole) at var(--cx) var(--cy), transparent 0%, transparent 42%, #000 100%);
+    mask-composite: intersect;
+  }
+  #fog-layer #fog-drift{ position:absolute; inset:0; will-change:transform; }
+  .fog-blob{
+    position:absolute; border-radius:50%; will-change:transform,opacity;
+    background: radial-gradient(ellipse at 50% 45%,
+      rgba(214,224,238,.30) 0%, rgba(168,184,206,.20) 40%,
+      rgba(128,148,176,.10) 68%, rgba(120,140,166,0) 100%);
+    filter: blur(78px);
+  }
+  /* FOG-LAYER END */
+
+  /* INK-LAYER START — opaque black drops that fall + bleed organically when the player goes still.
+     Sits above content/vignette, below fog(98) and cursor(99) so the cursor stays visible to escape. */
+  #ink-layer{ position:fixed; inset:0; z-index:97; pointer-events:none; overflow:hidden; }
+  .ink-drop{ position:absolute; will-change:transform,opacity; }
+  /* the spreading stain: a blot warped by the SVG turbulence filter so the rim is ragged, never circular */
+  .ink-blot{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(0);
+    width:var(--blot,520px); height:var(--blot,520px);
+    border-radius:50%;
+    background:#000;
+    will-change:transform; transform-origin:50% 50%;
+  }
+  /* wet halo bleeding ahead of the dense core — softer, larger, no displacement */
+  .ink-halo{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(0);
+    width:calc(var(--blot,520px) * 1.34); height:calc(var(--blot,520px) * 1.34);
+    border-radius:50%; background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.85) 0%, rgba(0,0,0,.5) 46%, rgba(0,0,0,0) 72%);
+    filter:blur(10px); will-change:transform;
+  }
+  /* the falling drip streak — thin tail that drops from above into the spot */
+  .ink-drip{
+    position:absolute; left:50%; top:0; width:var(--drip-w,6px); height:0;
+    transform:translateX(-50%); transform-origin:50% 0;
+    background:linear-gradient(to bottom, rgba(0,0,0,0) 0%, #000 60%, #000 100%);
+    border-radius:0 0 50% 50% / 0 0 14px 14px; will-change:height,opacity;
+  }
+  @media (prefers-reduced-motion: reduce){ .ink-blot,.ink-halo{ filter:none; } }
+  /* INK-LAYER END */
+
+  /* transition overlay */
+  #fx{ position:absolute; inset:0; z-index:100; pointer-events:none; display:none; }
+  #fx[class]{ display:block; }
+  /* flood (f1->f2): ink-black shutter — cuts in hard, holds, cuts out.
+     No glow, no bloom. Scene depth effects happen underneath. */
+  .fx-flood{ background:#040810; animation:fxFlood 1100ms cubic-bezier(0.9,0,0.1,1) forwards; }
+  @keyframes fxFlood{
+    0%   { opacity:0; }
+    30%  { opacity:1; }
+    62%  { opacity:1; }
+    100% { opacity:0; }
+  }
+  /* sink (f2->f3): same ink-black shutter, slightly faster. */
+  .fx-sink{ background:#040810; animation:fxSink 950ms cubic-bezier(0.9,0,0.1,1) forwards; }
+  @keyframes fxSink{
+    0%   { opacity:0; }
+    34%  { opacity:1; }
+    60%  { opacity:1; }
+    100% { opacity:0; }
+  }
+  /* scene depth — outgoing frame sinks away under the water, incoming frame surfaces up.
+     This is what removes the "flat slide" read: motion happens in z, masked by the bloom. */
+  .screen.scene-dive{ animation:sceneDive 460ms cubic-bezier(0.77,0,0.175,1) forwards; transform-origin:50% 54%; }
+  @keyframes sceneDive{ to{ transform:scale(.93); filter:blur(11px) brightness(.62); opacity:.45; } }
+  .screen.scene-rise{ animation:sceneRise 680ms cubic-bezier(0.77,0,0.175,1) forwards; transform-origin:50% 54%; }
+  @keyframes sceneRise{
+    0%   { transform:scale(1.07); filter:blur(15px) brightness(1.25); opacity:.25; }
+    100% { transform:scale(1);    filter:blur(0)    brightness(1);    opacity:1;   }
+  }
+  .fx-unfold{ background:#0b0b0d; animation:fxUnfold .8s ease forwards; }
+  @keyframes fxUnfold{0%{opacity:0;clip-path:inset(0)}30%,55%{opacity:1;clip-path:inset(0)}100%{opacity:1;clip-path:inset(50% 0 50% 0)}}
+  .fx-glitch{ background:#000; animation:fxGlitch .52s steps(1) forwards; }
+  @keyframes fxGlitch{0%,100%{opacity:0}10%{opacity:1}20%{opacity:0}30%{opacity:.85}40%{opacity:0}50%{opacity:1}62%{opacity:0}}
+  .fx-wax{ animation:fxWaxBg 1.1s ease forwards; }
+  @keyframes fxWaxBg{0%{background-color:rgba(8,8,10,0)}40%,60%{background-color:rgba(8,8,10,.96)}100%{background-color:rgba(8,8,10,0)}}
+  .fx-light{ background:#fff; animation:fxLight .8s ease forwards; }
+  @keyframes fxLight{0%{opacity:0}40%,55%{opacity:1}100%{opacity:0}}
+  .fx-punish{ background:var(--blood); animation:fxLight .76s ease forwards; }
+  .fx-restart{ background:#000; animation:fxLight .76s ease forwards; }
+  .fx-fade{ background:#000; animation:fxLight .52s ease forwards; }
+  #fx-seal{ position:absolute; left:50%; top:50%; width:280px; height:280px; margin:-140px 0 0 -140px; opacity:0; }
+  .fx-wax #fx-seal{ animation:fxSeal 1.1s ease forwards; }
+  @keyframes fxSeal{0%{transform:scale(0.35) rotate(-25deg);opacity:0}35%{transform:scale(1.15);opacity:1}46%{transform:scale(1)}70%{opacity:1}100%{transform:scale(1.45);opacity:0}}
+  #stage.shake{ animation:shakeS .42s ease; }
+  @keyframes shakeS{10%,90%{transform:translateX(-3px)}20%,80%{transform:translateX(5px)}30%,50%,70%{transform:translateX(-9px)}40%,60%{transform:translateX(9px)}}
+
+  /* smoke-dissolve headers */
+  .smk{ display:inline-block; }
+  /* per-letter idle float (Motion-driven on .scf; this is the no-JS fallback). Two nested spans:
+     .sc does the smoke-dissolve (CSS), .scf does the drifting float (Motion/anim) — different
+     elements, so their transforms compose without fighting. */
+  .smk .sc{ display:inline-block; white-space:pre; overflow:visible;
+    transition:transform .35s cubic-bezier(.16,1,.3,1),opacity .35s cubic-bezier(.16,1,.3,1),filter .35s cubic-bezier(.16,1,.3,1); transition-delay:calc(var(--i) * 22ms); }
+  .smk .scf{ display:inline-block; will-change:transform; overflow:visible; padding-bottom:.2em; }
+  .scf-float{ animation:scfFloat var(--ff,3s) ease-in-out infinite; animation-delay:var(--fd,0s); }
+  @keyframes scfFloat{ 0%,100%{ transform:translateY(0) rotate(0deg); } 50%{ transform:translateY(var(--amp,-10px)) rotate(var(--rot,2deg)); } }
+  .smk.smoking .sc{ opacity:0; filter:blur(6px); transform:translateY(-14px) rotate(6deg); }
+  /* "life flashes by" rewind look: desaturated, smeared film stock, flickering + spliced */
+  #stage.rewind #canvas{ filter:blur(1.2px) saturate(.32) contrast(1.14) brightness(.86) sepia(.18); }
+  #stage.jolt{ animation:rewindJolt .26s steps(3,end); }
+  @keyframes rewindJolt{ 0%{ transform:translateY(-9px) skewX(-1.1deg); } 45%{ transform:translateY(7px) skewX(1deg); } 100%{ transform:translateY(0) skewX(0); } }
+  .fx-rewind{ background:repeating-linear-gradient(0deg, rgba(146,0,0,.06) 0 2px, rgba(0,0,0,.22) 2px 5px); mix-blend-mode:overlay; opacity:.9; animation:filmFlick .12s steps(2,end) infinite; }
+  @keyframes filmFlick{ 0%{ opacity:.74; } 100%{ opacity:.97; } }
+  .tw-wet{ text-shadow:0 0 8px rgba(247,242,235,.7); }
+
+  /* f2 dread: drift on dot, ping on inner img; lantern border; shockwave; hint */
+  .gdot{ opacity:1; }
+  .gdot img{ opacity:0; }
+  #f2-dots.run .gdot{ animation:drift var(--dd,16s) ease-in-out infinite; animation-delay:var(--d,0s); }
+  #f2-dots.run .gdot img{ animation:sonarPing var(--dp,6s) ease-in-out infinite; animation-delay:var(--d,0s); }
+  @keyframes drift{0%,100%{transform:translate(0,0)}25%{transform:translate(14px,-10px)}50%{transform:translate(-8px,12px)}75%{transform:translate(10px,8px)}}
+  #f2-frame{ animation:lantern 4s ease-in-out infinite; }
+  @keyframes lantern{0%,100%{border-color:rgba(247,242,235,.22)}50%{border-color:rgba(247,242,235,.06)}}
+  #f2-hint{ transition:color .4s ease; cursor:pointer; }
+  #f2-hint-a, #f2-hint-b { transition:color .4s ease; cursor:pointer; color:rgba(156,152,152,0.15); }
+  #f2-hint-a:hover{ color:rgba(247,242,235,.25)!important; }
+  #f2-hint-b:hover{ color:rgba(247,242,235,.25)!important; }
+  .shock{ position:absolute; border-radius:50%; border:2px solid rgba(146,0,0,.85); transform:translate(-50%,-50%);
+    pointer-events:none; z-index:55; animation:shock .55s ease-out forwards; }
+  @keyframes shock{0%{width:20px;height:20px;opacity:.9}100%{width:340px;height:340px;opacity:0}}
+  /* dot overlay: backdrop just fades (no scale — it's the room going dark), while the chart
+     SLAMS down toward the viewer from scale(1.06)+blur, like a poster nailed to a board.
+     Coming from larger (not 0.95) is what kills the generic-web-modal feel. Exit tears away faster. */
+  @keyframes ovBackIn{ from{opacity:0} to{opacity:1} }
+  @keyframes ovBackOut{ from{opacity:1} to{opacity:0} }
+  @keyframes ovImgIn{
+    0%   { opacity:0; transform:scale(1.06) rotate(-1.1deg); filter:blur(7px); }
+    55%  { opacity:1; }
+    100% { opacity:1; transform:scale(1)    rotate(0deg);    filter:blur(0);   }
+  }
+  @keyframes ovImgOut{
+    from { opacity:1; transform:scale(1)   rotate(0deg); filter:blur(0); }
+    to   { opacity:0; transform:scale(.97) rotate(.7deg); filter:blur(4px); }
+  }
+  #f2-overlay.ov-open{ animation:ovBackIn .24s ease forwards; }
+  #f2-overlay.ov-open #f2-overlay-img{ animation:ovImgIn .3s cubic-bezier(0.23,1,0.32,1) forwards; }
+  #f2-overlay.ov-close{ animation:ovBackOut .18s ease forwards; }
+  #f2-overlay.ov-close #f2-overlay-img{ animation:ovImgOut .18s cubic-bezier(0.23,1,0.32,1) forwards; }
+
+  /* f4 parchment, brass divider, wax stamp, word burn-in, location input, wake */
+  #f4-parch{ position:absolute; left:71px; top:99px; width:949px; height:572px; z-index:0; border-radius:10px;
+    background:none; pointer-events:none; }
+  .mark.stamp{ animation:stamp .5s var(--ease-os); }
+  @keyframes stamp{
+    0%  { background:rgba(255,217,0,0);    transform:scale(1);    filter:brightness(1); }
+    28% { background:rgba(255,217,0,.95);  transform:scale(1.12); filter:brightness(1.75); }
+    100%{ background:rgba(255,217,0,.45);  transform:scale(1);    filter:brightness(1); }
+  }
+  .rword{ visibility:visible; clip-path:inset(0 100% 0 0); transition:clip-path .8s var(--ease-out), opacity .3s ease; }
+  .rword.show{ clip-path:inset(0 0 0 0); }
+  .rword.typed{ opacity:0; pointer-events:none; }
+  #loc-input{ background:linear-gradient(#2a3139,#2a3139); border:1.5px solid #f7f3eb; border-radius:17px;
+    color:var(--lights); font-size:28px; padding:0 18px; outline:none; display:none; }  /* shown only after all 7 marked */
+  #loc-input.reveal{ display:block; animation:locIn .5s var(--ease-out); }
+  @keyframes locIn{ from{ opacity:0; transform:translateY(14px); } to{ opacity:1; transform:translateY(0); } }
+  #loc-input::placeholder{ color:rgba(247,242,235,.4); }
+  #loc-input.bad{ animation:shakeX .4s; border-color:#ff5a5a; }
+  @keyframes shakeX{10%,90%{transform:translateX(-3px)}30%,70%{transform:translateX(8px)}50%{transform:translateX(-11px)}}
+  .wake{ position:absolute; width:11px; height:11px; border-radius:50%; background:rgba(247,242,235,.55);
+    transform:translate(-50%,-50%); pointer-events:none; z-index:4; animation:wake .8s ease-out forwards; }
+  @keyframes wake{0%{opacity:.55}100%{opacity:0;transform:translate(-50%,-50%) scale(.3)}}
+
+  /* f5 cipher panel, slot roll-in */
+  #f5-cipher{ position:absolute; left:1187px; top:120px; width:401px; height:420px; z-index:1; }
+  .slot-roll{ animation:rollIn .35s var(--ease-os); }
+  @keyframes rollIn{0%{transform:translateY(-90%);opacity:0}60%{transform:translateY(8%);opacity:1}100%{transform:translateY(0)}}
+  /* needle-glow intentionally removed — decoded NEEDLE shows in plain --lights, no glow */
+
+  /* f6 purchase + bet */
+  /* primary CTA — a charter you stamp. Harsh directional lantern shadow (design language: no soft
+     drops), Fasthand headline over a typewriter sub-label, physical "press into the desk" on click. */
+  #f6-buy{ position:absolute; left:1186px; top:320px; width:454px; height:118px; border:2px solid var(--lights);
+    border-radius:17px; background:transparent; color:var(--lights); cursor:pointer; z-index:12;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    transition:background .2s ease,color .2s ease,transform .12s ease-out; }
+  #f6-buy .buy-h{ font-family:'American Typewriter','Rockwell',Georgia,serif; font-size:32px; line-height:1; letter-spacing:.02em; }
+  #f6-buy .buy-sub{ font-size:15px; letter-spacing:.28em; text-transform:uppercase; opacity:.65; }
+  #f6-buy:hover{ background:var(--lights); color:var(--ink-darks); }
+  #f6-buy:active{ opacity:.8; transform:scale(.97); }
+  #ship-img{ transition:transform .4s var(--ease-out), opacity .4s ease; }
+  .bet-dot{ position:absolute; width:56px; height:56px; border-radius:50%; transform:translate(-50%,-50%) translateZ(0);
+    cursor:pointer; pointer-events:auto; z-index:30;
+    background:radial-gradient(circle, rgba(255,255,255,.92) 0%, rgba(255,255,255,.3) 55%, transparent 100%);
+    will-change:opacity; opacity:0; }
+  #bet-lantern{ position:absolute; inset:0; z-index:28; pointer-events:none;
+    background:radial-gradient(circle 18% at var(--lx,50%) var(--ly,50%),
+      transparent 0%, transparent 35%,
+      rgba(7,13,30,.85) 65%, rgba(7,13,30,.97) 100%);
+    opacity:0; transition:opacity .5s ease; }
+  @keyframes pulse2{0%,100%{transform:translate(-50%,-50%) scale(.85)}50%{transform:translate(-50%,-50%) scale(1.1)}}
+
+  /* ── PROLOGUE (f0) ───────────────────────────────────────────────────────── */
+  #f0{ background:#000; cursor:pointer; }
+  #f0-inner{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:1040px; text-align:center; }
+  #f0-quote{ font-family:'Fasthand',cursive; font-size:46px; color:var(--lights); line-height:1.5; margin:0; }
+  .q-run{ opacity:0; transform:translateY(10px); transition:opacity .9s ease, transform .9s cubic-bezier(.16,1,.3,1); }
+  .q-run.in{ opacity:1; transform:translateY(0); }
+  .q-run.out{ opacity:0 !important; filter:blur(7px); transform:translateY(-16px) !important; transition:opacity .5s ease-in, filter .5s ease-in, transform .5s cubic-bezier(.4,0,1,1) !important; }
+  #f0-attr{ display:block; font-family:'American Typewriter','Rockwell',Georgia,serif; font-size:17px; color:rgba(247,242,235,.38); letter-spacing:.24em; text-transform:uppercase; margin-top:44px; opacity:0; transition:opacity 1.1s ease; }
+  #f0-attr.in{ opacity:1; }
+  #f0-attr.out{ opacity:0 !important; filter:blur(5px); transform:translateY(-10px); transition:opacity .4s ease-in, filter .4s ease-in, transform .4s ease-in !important; }
+  #f0-tap{ position:absolute; bottom:76px; left:50%; transform:translateX(-50%); font-family:'American Typewriter',serif; font-size:13px; color:rgba(247,242,235,.2); letter-spacing:.26em; text-transform:uppercase; opacity:0; transition:opacity 1s ease; white-space:nowrap; }
+  #f0-tap.in{ opacity:1; }
+  #f0-tap.out{ opacity:0 !important; transition:opacity .25s ease-in !important; }
+
+  /* ── FOMO TICKER ─────────────────────────────────────────────────────────── */
+  #ticker{ position:absolute; top:0; left:0; width:100%; height:52px; background:rgba(7,13,30,.82); border-bottom:1px solid rgba(247,242,235,.07); overflow:hidden; z-index:20; display:none; align-items:center; cursor:default; will-change:transform; }
+  #ticker.on{ display:flex; }
+  #t-track{ display:flex; white-space:nowrap; will-change:transform; animation:tkScroll 60s linear infinite; align-items:center; }
+  #ticker:hover #t-track{ animation-play-state:paused; }
+  .t-item{ font-family:'American Typewriter','Rockwell',Georgia,serif; font-size:18px; color:rgba(247,242,235,.45); letter-spacing:.06em; padding:0 36px; transition:color .2s ease, text-shadow .2s ease; }
+  .t-item:hover{ color:rgba(247,242,235,1); text-shadow:0 0 10px rgba(247,242,235,.75), 0 0 22px rgba(247,242,235,.35); }
+  .t-item.hot{ color:rgba(192,48,42,.9); }
+  .t-item.hot:hover{ color:rgba(220,65,55,1); text-shadow:0 0 10px rgba(192,48,42,.85), 0 0 22px rgba(192,48,42,.45); }
+  .t-sep{ color:rgba(247,242,235,.15); padding:0 8px; display:inline-flex; align-items:center; line-height:1; font-size:14px; }
+  @keyframes tkScroll{ 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+
+  /* ── BET TOLL ────────────────────────────────────────────────────────────── */
+  #bet-toll{ position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); font-family:'Fasthand',cursive; font-size:50px; color:var(--lights); opacity:0; pointer-events:none; z-index:35; white-space:nowrap; text-align:center; }
+
+  /* ── F7 GOLD WASH ────────────────────────────────────────────────────────── */
+  #f7-gold{ position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse 90% 70% at 50% 35%, rgba(212,175,55,.07) 0%, transparent 65%); }
+
+  /* f7 success: seal, line reveal, sparks */
+  #f7-seal{ position:absolute; left:888px; top:90px; width:80px; height:80px; opacity:0; transform:scale(.4); }
+  .f7-line{ opacity:0; transform:translateY(18px); transition:opacity .7s ease,transform .7s var(--ease-out); }
+  .f7-line.in{ opacity:1; transform:translateY(0); }
+  /* blinking ink caret while a line types itself out */
+  .f7-tw.typing::after{ content:'▌'; margin-left:2px; opacity:.85; animation:caret .7s steps(1) infinite; }
+  @keyframes caret{ 50%{ opacity:0; } }
+  #f7-particles{ position:absolute; inset:0; pointer-events:none; z-index:2; overflow:hidden; }
+  .spark{ position:absolute; width:3px; height:3px; border-radius:50%; background:rgba(247,242,235,.7); animation:rise var(--rt,8s) linear infinite; }
+  @keyframes rise{0%{transform:translateY(0);opacity:0}10%{opacity:.5}100%{transform:translateY(-1180px);opacity:0}}
+
+  /* video darkening scrim (between scroll video and content, f3–f7) */
+  #vscrim{ inset:0; z-index:0; pointer-events:none; display:none;
+    background:linear-gradient(rgba(7,13,30,.65),rgba(7,13,30,.82)); }
+
+  /* reusable map overlay: blur + dark-85% backdrop + unrolling cleaned parchment + fold button */
+  #mapov{ position:absolute; inset:0; display:none; z-index:60; cursor:none; perspective:1600px; }
+  #mapov.show{ display:block; }
+  #mapov .mscrim{ position:absolute; inset:0; background:rgba(7,13,30,.85);
+    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px); }
+  /* paper unrolls left->right like a scroll; pivots from its left edge, leans in 3D */
+  #mapov .mpaper{ position:absolute; inset:0; will-change:clip-path,transform,filter;
+    transform-origin:left center; clip-path:inset(0 100% 0 0); }
+  #mapov .mpaper img{ width:1728px; height:1117px; object-fit:contain; display:block;
+    filter:drop-shadow(0 28px 60px rgba(0,0,0,.6)); }
+  #mapov .mfold{ position:absolute; right:54px; top:48px; border:none; background:none;
+    color:var(--lights); font-family:'American Typewriter','Rockwell',Georgia,serif; font-size:36px; line-height:1;
+    cursor:pointer; z-index:7; opacity:.7; transition:opacity .2s,transform .15s; padding:0; }
+  #mapov .mfold:hover{ opacity:1; transform:scale(1.1); } #mapov .mfold:active{ transform:scale(.92); }
+
+  /* compass seal (f7 draw-on) — ring strokes itself in, needles settle */
+  #f7-seal .ring{ stroke-dasharray:277; stroke-dashoffset:277; }
+  #f7-seal.draw .ring{ animation:sealdraw .95s cubic-bezier(.16,1,.3,1) .15s forwards; }
+  @keyframes sealdraw{ to{ stroke-dashoffset:0; } }
+
+  /* f5 solved state: text columns clear, only Continue + map remain */
+  #f5.solved #f5-title, #f5.solved #f5-desc, #f5.solved #f5-cipher{
+    opacity:0; pointer-events:none; transition:opacity .5s ease; }
+
+  /* f1 typable login fields (Fasthand) */
+  .f1-in{ background:transparent; border:none;
+    color:var(--lights); font-size:32px; outline:none; width:236px; padding:0 2px 2px;
+    letter-spacing:.02em; caret-color:var(--lights); }
+  .f1-in::placeholder{ color:rgba(247,242,235,.35); }
+  .f1-in.locked{ opacity:.72; cursor:default; }
+  @keyframes f1Stamp{
+    0%  { transform:translateY(0)   scale(1);    }
+    28% { transform:translateY(3px) scale(0.96); }
+    58% { transform:translateY(-1px) scale(1.03);}
+    100%{ transform:translateY(0)   scale(1);    }
+  }
+  .f1-in.stamping{ animation:f1Stamp .22s cubic-bezier(.34,1.56,.64,1); }
+
+  /* map crew/marine intel: breathing dots around your location (revealed after the unroll) */
+  #crewdots{ position:absolute; inset:0; z-index:3; opacity:0; transition:opacity .5s ease; pointer-events:none; }
+  #crewdots.on{ opacity:1; }   /* container never captures clicks — only the dots do, so the Fold button stays clickable */
+  /* .cdot is a static (un-animated) anchor so the tooltip never moves; the breathing
+     lives on the inner .cd-core only — that's why the tooltip stays rock-steady. */
+  .cdot{ position:absolute; transform:translate(-50%,-50%); cursor:pointer; pointer-events:auto; }
+  .cd-core{ position:relative; display:block; width:17px; height:17px; border-radius:50%; }
+  .cdot.enemy  .cd-core{ background:radial-gradient(circle,#ff6a6a,#c00000); box-shadow:0 0 9px rgba(255,40,40,.7);
+    animation:breatheE 2.2s ease-in-out infinite; }
+  .cdot.marine .cd-core{ background:radial-gradient(circle,#7db4ff,#1860d6); box-shadow:0 0 9px rgba(70,140,255,.7);
+    animation:breatheM 3.1s ease-in-out infinite; }
+  .cdot.you    .cd-core{ background:radial-gradient(circle,#ffffff,#eee7d6); box-shadow:0 0 9px rgba(255,255,255,.7); width:17px; height:17px; animation:breatheY 2.6s ease-in-out infinite; }
+  .cdot.you .cd-core::after{ content:none; }
+  @keyframes breatheE{ 0%,100%{ opacity:.35; transform:scale(.78); } 50%{ opacity:1; transform:scale(1.18); } }
+  @keyframes breatheM{ 0%,100%{ opacity:.4;  transform:scale(.82); } 50%{ opacity:1; transform:scale(1.14); } }
+  @keyframes breatheY{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.235); } }
+  /* tooltip is a sibling of .cd-core (outside the scaled element) → holds still, sits in front */
+  .ctip{ position:absolute; bottom:16px; left:50%; transform:translateX(-50%); width:240px;
+    background:rgba(7,13,30,.96); border:1px solid rgba(247,242,235,.32); border-radius:10px; padding:11px 14px;
+    color:var(--lights); font-size:14px; line-height:1.45; text-align:left; opacity:0; pointer-events:none;
+    box-shadow:0 12px 30px rgba(0,0,0,.6); transition:opacity .2s ease; z-index:8; }
+  .ctip b{ display:block; font-size:23px; line-height:1.02; margin-bottom:5px; letter-spacing:.01em; }
+  .ctip.enemy b{ color:#ff9a9a; } .ctip.marine b{ color:#a9ccff; } .ctip.you b{ color:#fff; }
+  .cdot:hover{ z-index:9; } .cdot:hover .ctip{ opacity:1; }
+
+</style>
+</head>
+
+<body>
+<div id="stage">
+  <video id="bleed" autoplay muted loop playsinline>
+    <source src="Assets/1.Video/Video%3AClip.mp4" type="video/mp4" />
+  </video>
+  <div id="canvas">
+
+    <!-- ===== 0 — PROLOGUE: Roger's last words ========================== -->
+    <section class="screen is-active" data-screen="f0" id="f0">
+      <div id="f0-inner">
+        <p id="f0-quote">
+          <span class="q-run">"My treasure?</span>
+          <span class="q-run">If you want it, you can have it.</span>
+          <span class="q-run">Seek it out!</span>
+          <span class="q-run">I left everything I gathered together</span>
+          <span class="q-run">in one place."</span>
+        </p>
+        <span id="f0-attr">— Gol D. Roger, King of the Pirates</span>
+      </div>
+      <span id="f0-tap">click to continue</span>
+    </section>
+
+
+    <!-- FOMO Ticker — shown on all frames except f0 / f1 -->
+    <div id="ticker"><div id="t-track"></div></div>
+
+    <!-- shared scroll-video backdrop: replaces the #920000 fill on f3–f7. One continuous
+         timeline; each frame plays its leg forward and holds, ending on the last frame at f7. -->
+    <video class="abs bgfill" id="scrollbg" style="left:0;top:0;display:none;z-index:0;background:#000;transform:scale(1.12);transform-origin:top left;filter:blur(6px);" muted playsinline preload="auto">
+      <source src="Assets/1.Video/scroll%20video.MP4" type="video/mp4" />
+    </video>
+    <!-- darkening scrim: pushes the scroll video back so --lights text reads clearly (f3–f7) -->
+    <div id="vscrim" class="abs"></div>
+
+    <!-- cinematic transition overlay (carries the compass seal for the f5->f6 stamp) -->
+    <div id="fx"><div id="fx-seal"><svg viewBox="0 0 100 100"><g class="seal"><circle cx="50" cy="50" r="44" fill="none" stroke="#f7f2eb" stroke-width="1.6"/><circle cx="50" cy="50" r="33" fill="none" stroke="#f7f2eb" stroke-width=".8" opacity=".55"/><path d="M50 9 L54 50 L50 91 L46 50 Z" fill="#f7f2eb"/><path d="M9 50 L50 46 L91 50 L50 54 Z" fill="rgba(247,242,235,.5)"/><circle cx="50" cy="50" r="3.4" fill="#070d1e" stroke="#f7f2eb" stroke-width="1"/></g></svg></div></div>
+
+    <!-- ===== 1 — Screen/Start Video (5:75) + Form/Container (8:44) ====== -->
+    <section class="screen" data-screen="f1" style="background:#000;">
+      <video class="abs bgfill" id="f1-video" style="left:0;top:0;background:#000;transform:scale(1.12);transform-origin:center;" autoplay muted loop playsinline>
+        <source src="Assets/1.Video/Source%3AVideo/Video%3AClip.mp4" type="video/mp4" />
+      </video>
+
+      <!-- Form/Container (8:44) at 668,470 1005x588. Flow: only Enter shows;
+           click Enter -> fields appear; click each to fill; Enter again proceeds. -->
+      <div class="abs" style="left:668px;top:470px;width:1005px;height:588px;color:var(--lights);">
+        <!-- Button/Submit (8:29) -> Enter, horizontally centered on canvas (693+343/2=864) -->
+        <button class="btn-enter f-type abs" id="f1-enter" style="left:25px;top:50px;width:343px;height:77px;opacity:0;pointer-events:none;">Enter</button>
+        <!-- Form/Fields (5:53): bottom-right of Form/Container (inset 58.11% left / 84.86% top
+             = abs 1252,969); hidden until Enter clicked, then click each to fill -->
+        <div class="abs" id="f1-fields" style="left:584px;top:439px;width:460px;font-size:32px;display:none;">
+          <div class="field f-type" style="display:flex;gap:18px;align-items:flex-end;margin-bottom:17px;">
+            <span style="width:140px;white-space:nowrap;">Captain :</span><input id="in-user" class="f1-in f-fast" type="text" autocomplete="off" spellcheck="false" placeholder="gol.d.roger" style="position:relative;top:10px;" />
+          </div>
+          <div class="field f-type" style="display:flex;gap:18px;align-items:center;">
+            <span style="width:176px;">Password :</span><input id="in-pass" class="f1-in f-fast" type="text" autocomplete="off" spellcheck="false" placeholder="your password" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 2 — Screen/Video Background (99:1329) ===================== -->
+    <section class="screen" data-screen="f2" style="background:#000;">
+      <!-- Game/Video BG (102:780) -->
+      <video class="abs bgfill" id="f2-video" style="left:0;top:0;border-radius:25px;" loop playsinline>
+        <source src="Assets/1.Video/Source%3AVideo/thalsophobia.mp4" type="video/mp4" />
+      </video>
+
+      <!-- Game/Container (254:1271) at 146,129 986x839 -->
+      <div class="abs" style="left:146px;top:129px;width:986px;height:839px;backdrop-filter:blur(20.65px);">
+        <div class="abs" id="f2-frame" style="inset:0;background:rgba(20,22,24,0.8);border:3px solid rgba(247,242,235,0.2);border-radius:28px;"></div>
+        <!-- Game/Play Area (254:1272) at 38,24 909x767 — Anim/Grid/Dot 1-8 -->
+        <div class="abs" id="f2-dots" style="left:38px;top:24px;width:909px;height:767px;overflow:hidden;">
+          <div class="gdot abs" style="left:608px;top:441px;--d:0s;"   data-dot="0"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:227px;top:457px;--d:.7s;"  data-dot="1"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:225px;top:254px;--d:1.4s;" data-dot="2"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:810px;top:450px;--d:2.1s;" data-dot="3"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:430px;top:47px;--d:2.8s;"  data-dot="4"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:49px;top:244px;--d:3.5s;"  data-dot="5"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:615px;top:659px;--d:4.2s;" data-dot="6"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:423px;top:655px;--d:4.9s;" data-dot="7"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+        </div>
+      </div>
+
+      <!-- Source/Overlays (37:79): dot opens an overlay. 1 True Path + 7 Decoys.
+           Decoy -> click returns straight to frame 2. True Path -> 2 parts -> frame 3. -->
+      <div class="abs" id="f2-overlay" style="inset:0;display:none;align-items:center;justify-content:center;background:rgba(16,18,19,0.85);backdrop-filter:blur(10px);z-index:50;cursor:pointer;">
+        <img id="f2-overlay-img" alt="" style="max-width:78%;max-height:90%;" />
+      </div>
+
+      <!-- UI/Header (391:1469) -->
+      <div class="abs" style="left:1337px;top:838px;width:253px;color:var(--lights);">
+        <div class="f-fast" style="font-size:48px;line-height:normal;"><span class="smk">The First Clue</span></div>
+        <div class="f-type" style="font-size:24px;line-height:normal;width:256px;margin-top:13px;">If setting sail is your dream, Find the clues.</div>
+      </div>
+      <div class="abs f-fast" id="f2-hint" style="left:146px;top:978px;width:986px;font-size:40px;">
+        <span id="f2-hint-a" class="abs" style="left:0;">31.12</span><span id="f2-hint-b" class="abs" style="left:941px;">53</span>
+      </div>
+    </section>
+
+    <!-- ===== 3 — Screen/MacBook dot-game (176:1044). State layers cross-dissolve:
+         dot-game (gif unroll) -> dot-game2 -> dot-game3 -> [fold click] world-map -> fold. -->
+    <section class="screen" data-screen="f3" id="f3" style="background:transparent;overflow:hidden;">
+      <!-- map intro: the storm-sea scroll video stays behind; the cleaned parchment opens as the
+           reusable map overlay (openMap advance=true). The fold (✕) button is the only way forward. -->
+    </section>
+
+    <!-- ===== 4 — Mark Words (190:1564) ================================ -->
+    <section class="screen" data-screen="f4" style="background:transparent;">
+      <div id="f4-parch"></div>
+      <div class="mapworld abs" style="left:1634px;top:93px;width:120px;height:112px;"><div class="mw-inner"><img src="Assets/2.images/worldmap.png" alt="" /></div></div>
+      <div class="abs" id="f4-scroll" style="left:91px;top:119px;width:909px;height:532px;overflow-y:auto;overflow-x:hidden;">
+        <div class="abs" style="left:0;top:0;width:909px;color:var(--lights);">
+          <p class="f-fast" style="font-size:64px;line-height:normal;margin:0;"><span class="smk">A New Era Is Calling.</span></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">
+            <br />For your entire life, the world has been divided into those who rule and those who obey. You wake up, you work the docks, you hammer the steel, you pay your taxes, and you watch the Marines patrol the horizon.<br />
+            Then, Gol D. Roger spoke.<br />
+            With his final breath, the <span class="mark">Pirate</span> King didn't pass his crown to a prince. He threw it to the world. He declared that his legendary treasure, the One Piece, is out there waiting. He didn't leave it for the rich or the powerful. He left it for anyone brave enough to find it.
+          </p>
+          <p class="f-fast" style="font-size:64px;line-height:normal;margin:0;"><br /><span class="smk">The Sea Is The Great Equalizer</span></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">
+            <br />You don't need a noble bloodline or a mountain of gold to enter this race. The ocean does not care what you did yesterday. It only cares how well you can hold the helm today. This is the greatest scramble in human history, and the only ticket required is ambition.
+          </p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">
+            <br />But the Grand Line won't wait for you. The <span class="mark">Harbor</span>s are already emptying out. Whispers are spreading of cryptic coordinates hidden deep within the submerged ruins of <span class="mark">Yonaguni</span>, waiting for a crew bold enough to dive. Every <span class="mark">Island</span> you pass is a potential stronghold, a place to gather vital intelligence or fall behind in the wake of your rivals. Competitors are arming themselves with everything from heavy galleon cannons to master-crafted steel from <span class="mark">Japan</span>, and upstart captains have already stamped their charters and are making massive headway across the starting seas.
+          </p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;"><br />Every second you spend hesitating on dry land is a second they spend gaining ground.</p>
+          <p class="f-fast" style="font-size:64px;line-height:normal;margin:0;"><br /><span class="smk">How To Enter The Race</span></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;"><br />The path to the treasure is steeped in mystery, but stepping off the dock is simple. To stake your claim in this new era, you only need to do three things:<br /><br /></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">Declare Your Name: Leave your old life behind. Step up to the <span class="mark">Tavern</span> desk, and register your new identity as a Captain.<br /><br /></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">Hoist Your Colors: A crew needs a symbol. Paint the Jolly Roger that will tell the world exactly who they are dealing with when you appear on the horizon.<br /><br /></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">Trust the Needle: The maps of the old world are useless now. You will be given a <span class="mark">Log Pose</span>. Follow its pull, decipher the scattered clues, and outpace the Marine blockades.<br /><br /></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">The world has been turned upside down. The greatest treasure in history is entirely up for grabs.<br />Are you going to spend the rest of your life watching the horizon, or are you ready to set sail?</p>
+        </div>
+      </div>
+
+      <div class="abs f-fast" style="left:1187px;top:271px;width:398px;font-size:50px;color:var(--lights);line-height:normal;"><span class="smk">Decipher Mission</span></div>
+      <p class="abs f-type tw" style="left:1189px;top:362px;width:388px;font-size:26px;color:var(--lights);line-height:normal;margin:0;">Uncover the marked words in the full text in order decipher a designated location for takeoff, type it in order to further advance.</p>
+      <div class="abs f-accord" style="left:1189px;top:551px;width:241px;font-size:24px;color:var(--lights);line-height:37px;">
+        <div class="rword" data-word="pirate">Pirate</div><div class="rword" data-word="harbor">Harbor</div><div class="rword" data-word="yonaguni">Yonaguni</div><div class="rword" data-word="island">Island</div><div class="rword" data-word="japan">Japan</div><div class="rword" data-word="tavern">Tavern</div><div class="rword" data-word="log pose">Log Pose</div>
+      </div>
+      <!-- ship rides the invisible track; centered on its left/top, moves anchor->anchor -->
+      <div class="abs" id="f4-ship" style="left:-30px;top:985px;width:212px;height:119px;transform:translate(-50%,-50%) rotate(-16.4deg);transition:left .9s linear,top .9s linear,transform .9s cubic-bezier(.4,0,.2,1),opacity 1s ease;pointer-events:none;z-index:5;">
+        <div id="f4-ship-rock" style="width:100%;height:100%;transform-origin:50% 65%;">
+          <img src="Assets/2.images/Ship%3AFrame/ship.png" alt="" style="width:100%;height:100%;object-fit:contain;display:block;" />
+        </div>
+      </div>
+      <div class="abs" id="f4-targets" style="left:147px;top:672px;width:835px;height:360px;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(2,1fr);column-gap:46px;row-gap:50px;padding:67px 0;place-items:center;"></div>
+      <input id="loc-input" class="abs f-type" type="text" autocomplete="off" spellcheck="false" placeholder="Type the location, then press Enter…" style="left:1192px;top:873px;width:385px;height:90px;z-index:10;" />
+    </section>
+
+    <!-- ===== 5 — Code (377:1003) Game/Word Highlight ================== -->
+    <section class="screen" data-screen="f5" id="f5" style="background:transparent;">
+      <div class="mapworld abs" style="left:1634px;top:93px;width:120px;height:112px;"><div class="mw-inner"><img src="Assets/2.images/worldmap.png" alt="" /></div></div>
+      <div id="f5-title" class="abs f-fast" style="left:149px;top:120px;width:340px;font-size:50px;color:var(--lights);line-height:normal;"><span class="smk">Code Word .</span></div>
+      <p id="f5-desc" class="abs f-type tw" style="left:151px;top:240px;width:340px;font-size:26px;color:var(--lights);line-height:normal;margin:0;">Discover the code needed at the tavern in order to officially set sail to romance dawn.</p>
+
+      <div id="codeSlots">
+        <div class="abs f-type" id="codeDigits"></div>
+      </div>
+      <div id="codeKeys">
+        <div class="panel key abs f-type" data-key="0" style="left:149px;top:642px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">0</div>
+        <div class="panel key abs f-type" data-key="1" style="left:444px;top:642px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">1</div>
+        <div class="panel key abs f-type" data-key="2" style="left:739px;top:642px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">2</div>
+        <div class="panel key abs f-type" data-key="3" style="left:149px;top:839px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">3</div>
+        <div class="panel key abs f-type" data-key="4" style="left:444px;top:839px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">4</div>
+        <div class="panel key abs f-type" data-key="5" style="left:739px;top:839px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">5</div>
+      </div>
+
+      <!-- word9 Continue button (391:1461) at 740,617 243x87 — appears only after the
+           correct code (311253 = NEEDLE) and the word7->8->9 dissolve. Only path to f6. -->
+      <button class="panel abs f-type dissolve" id="code-continue" data-action="next" style="left:740px;top:617px;width:243px;height:87px;border-radius:12px;color:var(--lights);font-size:26px;display:none;align-items:center;justify-content:center;cursor:pointer;opacity:0;">Continue</button>
+    </section>
+
+    <!-- ===== 6 — Ship (254:1223) — Ship/Frame 5 variants ============= -->
+    <section class="screen" data-screen="f6" style="background:transparent;">
+      <div class="mapworld abs" id="f6-map" style="left:1634px;top:93px;width:120px;height:112px;"><div class="mw-inner"><img src="Assets/2.images/worldmap.png" alt="" /></div></div>
+      <div class="abs" id="f6-intro" style="left:149px;top:108px;width:680px;overflow:visible;color:var(--lights);">
+        <p class="f-fast" style="font-size:68px;line-height:normal;margin:0;"><span class="smk">Explore Your Future Ships</span></p>
+        <p class="f-type tw" style="font-size:32px;line-height:normal;margin:8px 0 0;">Choose your most loyal partner - the ship that will carry you and your crew throughout this crazy journey, notice that this is a crucial part that can make or break your entire search for the one piece.</p>
+      </div>
+
+      <!-- Ship/Frame (429:2138) at 92,518 1548x495 -->
+      <div class="panel abs" id="f6-panel" style="left:92px;top:518px;width:1548px;height:495px;">
+        <!-- Ship/Deck (429:2084) at -2,18 687x451 -->
+        <div class="abs" style="left:-2px;top:18px;width:687px;height:451px;border-radius:25px;overflow:hidden;">
+          <img id="ship-img" src="Assets/2.images/Ship%3AFrame/Barrel.png" alt="" class="abs" style="left:280px;top:160px;width:125px;height:125px;object-fit:contain;" />
+          <button class="wave abs" id="ship-prev" style="left:136px;top:207.75px;width:17px;height:28px;">
+            <svg style="width:17px;height:28px;transform:scaleX(-1);" viewBox="0 0 18.85 31" fill="none"><path d="M1.5 1.5L16.64 14.19C17.6 15 17.59 16.49 16.61 17.28L1.5 29.5" stroke="#F7F2EB" stroke-width="3" stroke-linecap="round"/></svg>
+          </button>
+          <button class="wave abs" id="ship-next" style="left:542px;top:207.75px;width:17px;height:28px;">
+            <svg style="width:17px;height:28px;" viewBox="0 0 18.85 31" fill="none"><path d="M1.5 1.5L16.64 14.19C17.6 15 17.59 16.49 16.61 17.28L1.5 29.5" stroke="#F7F2EB" stroke-width="3" stroke-linecap="round"/></svg>
+          </button>
+          <div class="abs" id="ship-pips" style="left:297px;top:377px;display:flex;gap:5px;align-items:center;"></div>
+        </div>
+        <!-- Ship/Ocean (429:2094) data column at 861,39 w621 -->
+        <div class="abs" style="left:861px;top:39px;width:621px;color:var(--lights);">
+          <div style="display:grid;grid-template-columns:120px 150px 150px auto;align-items:center;">
+            <span class="f-type" style="font-size:22px;text-align:center;letter-spacing:.08em;text-transform:uppercase;opacity:.6;">Ship Type</span>
+            <span class="f-type" style="font-size:22px;text-align:center;letter-spacing:.08em;text-transform:uppercase;opacity:.6;">Price</span>
+            <span class="f-type" style="font-size:22px;text-align:center;letter-spacing:.08em;text-transform:uppercase;opacity:.6;">Fitting</span>
+            <span class="f-type" style="font-size:22px;text-align:center;letter-spacing:.08em;text-transform:uppercase;opacity:.6;">Strength</span>
+          </div>
+          <div style="display:grid;grid-template-columns:120px 150px 150px auto;align-items:center;margin-top:13px;">
+            <span class="f-type" id="ship-name" style="font-size:26px;text-align:center;">Barrel</span>
+            <span class="f-type" style="font-size:26px;text-align:center;display:inline-flex;gap:6px;align-items:center;justify-content:center;"><span id="ship-price">100</span>
+              <svg style="width:14px;height:21px;" viewBox="0 0 17 26" fill="none"><path d="M8.156 23.777c1.289-.508 1.527-2.92 1.659-4.167l-.578-.05-3.435-.372c-.756 1.201-2.382 1.541-3.746 1.297-.642-.144-1.18-.473-1.549-.999C.188 19.033.002 18.505 0 17.95c-.002-.363.16-.695.381-.971.324-.406.808-.58 1.33-.557.347.015.681.038 1.001.151.448.158.699.518.729.974.018.275-.05.563-.315.717-.126.073-.411-.006-.561.187-.08.103-.101.242-.072.372.069.31.334.525.646.608.555.148.829-.18 1.139-.571.217-.275.368-.579.476-.916.186-.577.301-1.151.37-1.76.147-1.308.198-2.607.118-3.922-.059-.957-.233-1.874-.56-2.771-.431-1.183-1.233-2.377-2.413-2.927-.239-.111-.499-.203-.76-.205-.318-.002-.538-.186-.566-.494-.012-.135.05-.262.216-.277.509-.046 1.011-.004 1.51.13l2.266.608c.759.203 1.65.488 2.395.448-.597-1.118-1.32-2.378-1.297-3.625.017-.917.463-1.775 1.165-2.376C8.57.25 9.34.005 10.151 0c.559-.005 1.081.075 1.587.3.961.426 1.628 1.298 1.745 2.318.04 1.085-.711 2.038-1.787 2.319-.673.15-1.334-.079-1.785-.591l.833 2.346c.703.085 1.391.09 2.094.092.641.002 1.245.106 1.821.358 1.266.553 2.103 2.008 1.525 3.257-.17.368-.495.588-.823.81-.121.082.002.319.118.375 1.125.544 1.852 1.531 2.13 2.715.153.657.191 1.319.102 1.99-.316 2.355-2.59 3.337-4.842 3.411l.008 1.34c.003.594-.065 1.163-.191 1.739-.353 1.53-1.305 2.744-2.929 3.091-.874.187-1.778.175-2.642-.057-.991-.265-1.905-.872-2.385-1.755-.205-.377-.289-.773-.237-1.2.178-1.469 1.164-2.811 2.793-2.707.318.02.624.069.896.214.334.179.508.49.479.853-.027.34-.193.64-.509.807l-.476.197c-.461.153-.772.599-.644 1.076.163.608 1.172.759 1.884.479Z" fill="#F7F2EB"/></svg>
+            </span>
+            <span class="f-type" id="ship-cap" style="font-size:26px;text-align:center;">1</span>
+            <span class="f-type" id="ship-str" style="font-size:26px;text-align:center;">Weak</span>
+          </div>
+          <p class="f-fast" id="ship-desc" style="font-size:24px;line-height:normal;width:546px;color:var(--lights);margin:44px 0 0;"></p>
+        </div>
+      </div>
+      <!-- purchase gate -> the bet: two dots, one sails on, one sends you all the way back -->
+      <button id="f6-buy"><span class="buy-h f-fast">Secure Your Ship</span></button>
+      <div id="bet-toll">The sea always takes its toll.</div>
+      <div id="f6-tip" class="abs f-type" style="display:none;position:fixed;z-index:100;pointer-events:none;max-width:220px;padding:9px 13px;background:rgba(7,13,30,.92);border:1px solid rgba(247,242,235,.18);border-radius:8px;color:var(--lights);font-size:13px;line-height:1.5;letter-spacing:.01em;">This covers the first funds only — the remainder will be paid in gold at the tavern.</div>
+      <div id="f6-bet" class="abs" style="inset:0;pointer-events:none;"></div>
+    </section>
+
+    <!-- ===== 7 — Final Page (254:1225) =============================== -->
+    <section class="screen" data-screen="f7" style="background:transparent;cursor:pointer;" data-action="restart">
+      <div id="f7-gold"></div>
+      <div id="f7-map" class="mapworld abs" style="left:1634px;top:93px;width:120px;height:112px;z-index:4;transition:top 1.4s cubic-bezier(.16,1,.3,1);"><div class="mw-inner"><img src="Assets/2.images/worldmap.png" alt="" /></div></div>
+      <div id="f7-particles"></div>
+      <div id="f7-seal"><svg viewBox="0 0 100 100"><circle class="ring" cx="50" cy="50" r="44" fill="none" stroke="#f7f2eb" stroke-width="1.6"/><circle cx="50" cy="50" r="33" fill="none" stroke="#f7f2eb" stroke-width=".8" opacity=".55"/><path d="M50 9 L54 50 L50 91 L46 50 Z" fill="#f7f2eb"/><path d="M9 50 L50 46 L91 50 L50 54 Z" fill="rgba(247,242,235,.5)"/><circle cx="50" cy="50" r="3.4" fill="#070d1e" stroke="#f7f2eb" stroke-width="1"/></svg></div>
+      <div class="abs" style="left:151px;top:504px;width:907px;color:var(--lights);z-index:3;">
+        <div style="width:907px;">
+          <p class="f-fast f7-line" style="font-size:78px;line-height:normal;margin:0;color:var(--lights);text-shadow:0 0 22px rgba(247,242,235,.3);"><span class="smk">The Era Has Begun.</span></p>
+          <p class="f-type f7-line f7-tw" style="font-size:32px;line-height:normal;margin:6px 0 0;">Your first real clue. Do these four things and you set sail for the One Piece race.</p>
+          <p class="f-type f7-line f7-tw" style="font-size:32px;line-height:normal;margin:34px 0 0;">1 — Go to Log Pose Tavern, Yonaguni Island Harbor, Japan.</p>
+          <p class="f-type f7-line f7-tw" style="font-size:32px;line-height:normal;margin:14px 0 0;">2 — Write down the correct code you typed to finalize the purchase of your first pirate ship.</p>
+          <p class="f-type f7-line f7-tw" style="font-size:32px;line-height:normal;margin:14px 0 0;">3 — Show your receipt and take charge of your new ship.</p>
+          <p class="f-type f7-line f7-tw" style="font-size:32px;line-height:normal;margin:14px 0 0;">4 — Set sail. You are now ready to begin your journey.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- reusable map overlay: f3 intro (Fold advances) + f4–f7 widget (Fold just closes) -->
+    <div id="mapov">
+      <div class="mscrim"></div>
+      <div class="mpaper"><img src="Assets/2.images/Screen%3AMacBook/Screen/world-map.png" alt="" /></div>
+      <div id="crewdots"></div>
+      <button class="mfold" id="mapov-fold" aria-label="Fold map">X</button>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- compass-needle cursor — lives outside #stage so CSS transforms on #canvas don't trap it -->
+<!-- INK-LAYER START — idle-tension black ink drops; spreads on inactivity, recedes on movement -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="ink-warp" x="-60%" y="-60%" width="220%" height="220%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.011 0.016" numOctaves="2" seed="7" result="noise">
+        <animate attributeName="baseFrequency" dur="13s" values="0.009 0.013;0.015 0.021;0.009 0.013" repeatCount="indefinite" />
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="56" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+</svg>
+<div id="ink-layer"></div><!-- INK-LAYER END -->
+<div id="fog-layer"><div id="fog-drift"></div></div><!-- FOG-LAYER -->
+<div id="rcursor"><svg viewBox="0 0 30 30"><g class="nd"><circle cx="15" cy="15" r="13" fill="none" stroke="rgba(247,242,235,.5)" stroke-width="1"/><path d="M15 2 L18 15 L12 15 Z" fill="#C0302A"/><path d="M18 15 L15 28 L12 15 Z" fill="#f7f2eb"/><path d="M2 15 L15 12 L28 15 L15 18 Z" fill="rgba(247,242,235,.55)"/><circle cx="15" cy="15" r="2" fill="#070d1e"/></g></svg></div>
+
+<script type="module">
+import { animate, stagger, inView, spring } from './motion.js';
+const MO = (typeof animate === 'function');   // Motion library available
+(function () {
+  'use strict';
+  const CONFIG = { flow:['f0','f1','f2','f3','f4','f5','f6','f7'], codeLength:6 };
+  const $  = (s,r=document) => r.querySelector(s);
+  const $$ = (s,r=document) => [...r.querySelectorAll(s)];
+
+  const canvas = $('#canvas');
+  function scaleCanvas(){ const s = Math.min(innerWidth/1728, innerHeight/1117); canvas.style.transform = `translate(-50%,-50%) scale(${s})`; }
+  addEventListener('resize', scaleCanvas); scaleCanvas();
+
+  let index = 0;
+  function go(id){
+    index = CONFIG.flow.indexOf(id);
+    $$('.screen').forEach(s => {
+      const active = s.dataset.screen === id;
+      s.classList.toggle('is-active', active);
+      if (active){ s.getAnimations().forEach(a => a.cancel()); s.style.opacity = ''; }
+    });
+    onEnter(id);
+  }
+  function next(){ if (index < CONFIG.flow.length - 1) transitionTo(CONFIG.flow[index + 1]); }
+  function resetF7(){
+    const sl = $('#f7-seal'); if (sl){ sl.classList.remove('draw'); sl.style.opacity='0'; sl.style.transform='scale(.4)'; }
+    $$('.f7-line').forEach(el => { el.classList.remove('in','typing'); });
+    $$('.f7-tw').forEach(el => { if (el.dataset.tw) el.textContent = el.dataset.tw; });
+    const h = $('#f7-particles'); if (h){ delete h.dataset.on; h.innerHTML = ''; }
+  }
+  function restart(){ resetCode(); resetForm(); resetF4(); resetF6(); resetF7(); truePathStage = 0; closeOverlay(); transitionTo('f1', { restart:true }); }
+
+  function playVideo(sel){ const v = $(sel); if (v){ try { v.currentTime = 0; } catch(e){} v.play().catch(()=>{}); } }
+
+  /* Per-screen video lock: only the active screen's video plays — always unmuted,
+     can't be muted, can't be paused. Leaving the screen turns it off. */
+  let lockedVid = null, lockH = null, audioUnlocked = false;
+  function unlockVideo(){
+    if (!lockedVid) return;
+    lockedVid.removeEventListener('pause', lockH.p);
+    lockedVid.removeEventListener('volumechange', lockH.v);
+    lockedVid.pause(); try { lockedVid.currentTime = 0; } catch(e){}
+    lockedVid = null; lockH = null;
+  }
+  function lockVideo(sel){
+    unlockVideo();
+    const v = $(sel); if (!v) return;
+    const p = () => { if (v.paused) v.play().catch(()=>{}); };       // can't be paused
+    const vol = () => { if (audioUnlocked && v.muted) v.muted = false; };  // can't be muted (once audio is on)
+    // start muted so it autoplays with no interaction; unmute once audio is unlocked
+    v.muted = !audioUnlocked; v.volume = .9;   // -10%
+    v.addEventListener('pause', p); v.addEventListener('volumechange', vol);
+    try { v.currentTime = 0; } catch(e){}
+    v.play().catch(()=>{});
+    lockedVid = v; lockH = { p, v: vol };
+  }
+  // first interaction unlocks audio and unmutes the active video from then on
+  ['pointerdown','keydown','touchstart'].forEach(ev =>
+    addEventListener(ev, () => { audioUnlocked = true; loadSamples(); startNoise(); if (lockedVid){ lockedVid.muted = false; lockedVid.play().catch(()=>{}); } }, { passive:true }));
+
+  /* ── TICKER setup ───────────────────────────────────────────────────────── */
+  (function(){
+    const msgs = [
+      { text:'ALERT — 14 ships have already departed from the southern docks', hot:true },
+      { text:'Captain Yamato\'s crew just sealed their charter at the harbor', hot:false },
+      { text:'REPORT — Marine blockade spotted near Yonaguni ruins', hot:true },
+      { text:'The Red-Hair Pirates stamped their flag 4 minutes ago', hot:false },
+      { text:'WARNING — Crew of the Black Beard secured a Galleon-class vessel', hot:true },
+      { text:'7 crews have already navigated past the Grand Line checkpoint', hot:false },
+      { text:'Charter registrations up 340% in the last hour', hot:true },
+      { text:'The Strawhats have been spotted near the treasure coordinates', hot:false },
+      { text:'URGENT — Only 3 Galleon-class berths remain at the harbor', hot:true },
+      { text:'Intelligence confirms: the Log Pose readings are shifting', hot:false },
+    ];
+    const track = $('#t-track');
+    if (track){
+      const makeItems = () => msgs.map(m =>
+        `<span class="t-item${m.hot?' hot':''}">${m.text}</span><span class="t-sep">◆</span>`
+      ).join('');
+      track.innerHTML = makeItems() + makeItems(); // double for seamless loop
+    }
+  })();
+
+  /* ── PROLOGUE (f0) ───────────────────────────────────────────────────────── */
+  let _prologueDone = false, _prologueTimer = null;
+  function startPrologue(){
+    _prologueDone = false;
+    const runs = $$('.q-run'), attr = $('#f0-attr'), tap = $('#f0-tap');
+    runs.forEach(r => { r.classList.remove('in'); });
+    if (attr) attr.classList.remove('in');
+    if (tap)  tap.classList.remove('in');
+    let t = 400;
+    runs.forEach((r, i) => {
+      _prologueTimer = setTimeout(() => r.classList.add('in'), t);
+      t += 700 + (i === 2 ? 200 : 0); // slight pause after "Seek it out!"
+    });
+    _prologueTimer = setTimeout(() => { if (attr) attr.classList.add('in'); }, t + 200);
+    _prologueTimer = setTimeout(() => { if (tap)  tap.classList.add('in'); }, t + 900);
+    _prologueTimer = setTimeout(() => advancePrologue(), t + 6000);
+  }
+  function advancePrologue(){
+    if (_prologueDone) return;
+    _prologueDone = true;
+    clearTimeout(_prologueTimer);
+    $$('.q-run').forEach(r => r.classList.add('out'));
+    const attr = $('#f0-attr'), tap = $('#f0-tap');
+    if (attr) attr.classList.add('out');
+    if (tap)  tap.classList.add('out');
+    canvas.style.background = '#000';
+    setTimeout(() => cleanAdvance('f1'), 520);
+    setTimeout(() => { canvas.style.background = ''; }, 2100);
+  }
+  // click anywhere on f0 to skip
+  document.addEventListener('click', e => {
+    if ($('#f0')?.classList.contains('is-active')) advancePrologue();
+  }, { capture: true });
+
+  function onEnter(id){
+    setMusicFrame(id);                       // Drums of Liberation: silent until f3, then escalates f3→f7
+    // ticker: visible on f2–f7, hidden on f0/f1
+    const ticker = $('#ticker');
+    if (ticker) ticker.classList.toggle('on', id !== 'f0' && id !== 'f1');
+
+    /* FOG-LAYER per-frame density — storm clears as you advance; f3 (map) fully off */
+    const _fog = $('#fog-layer');
+    if (_fog){
+      const FOG  = { f0:1, f1:.9, f2:.75, f3:0, f4:.45, f5:.3, f6:.15, f7:0 };
+      const HOLE = { f0:70, f1:90, f2:120, f3:150, f4:150, f5:150, f6:150, f7:150 };  // clear radius grows to full by f4
+      const TOPF = { f1:.32, f2:.24 };   // f1/f2 keep light fog up to the top edge, feathered
+      _fog.style.opacity = (FOG[id] != null ? FOG[id] : 0);
+      _fog.style.setProperty('--hole', (HOLE[id] != null ? HOLE[id] : 150) + 'px');
+      _fog.style.setProperty('--top-fog', (TOPF[id] != null ? TOPF[id] : 0));
+    }
+
+    if (id === 'f0'){ startPrologue(); return; }
+    if (id === 'f1'){ startNoise(); lockVideo('#f1-video'); }
+    else if (id === 'f2') {
+      lockVideo('#f2-video');                                 // f1 video off, f2 video on
+      shuffleDots();                                          // randomise dot positions each entry
+      const d = $('#f2-dots'); d.classList.remove('run'); void d.offsetWidth; d.classList.add('run');
+      // sonar ping as each dot pings in — read its stagger delay so audio tracks the visual
+      $$('#f2-dots .gdot').forEach(g => {
+        const del = parseFloat(getComputedStyle(g).getPropertyValue('--d')) || 0, di = +g.dataset.dot;
+        setTimeout(() => { if ($('.screen.is-active') && $('.screen.is-active').dataset.screen === 'f2') playSonar(di); }, del * 1000);
+      });
+      const ov = $('#f2-overlay'); if (ov) ov.style.display = 'none';   // clear any open overlay
+    }
+    else unlockVideo();                                       // no video on any other screen
+    scrollBgEnter(id);                                         // shared scroll-video backdrop (f3–f7)
+    if (id === 'f3') openMap(true);                            // map intro: opens the reusable overlay
+    setVig(id);                                               // lantern vignette intensity per frame
+    if (id === 'f6'){ resetF6(); startArrowFloats(); revealF6Panel(); }
+    if (id === 'f4'){ resetF4(); }
+    if (id === 'f4' || id === 'f5' || id === 'f6') revealFrameText($('[data-screen="' + id + '"]'));   // headers fade-in, then body typewrites
+    if (id === 'f7'){
+      revealF7Lines(); makeSparks(); drawSeal();
+      const f7map = $('#f7-map');
+      if (f7map){ f7map.style.transition = 'none'; f7map.style.top = '93px'; requestAnimationFrame(() => requestAnimationFrame(() => { f7map.style.transition = 'top 1.4s cubic-bezier(.16,1,.3,1)'; f7map.style.top = '912px'; })); }
+    }
+  }
+
+  /* shared scroll-video backdrop across the 5 ex-#920000 frames. One continuous timeline
+     split into equal legs; entering a frame seeks to that leg's start and plays forward to
+     its end, then holds. f7's leg ends on the video's final frame. */
+  const SCROLL_FRAMES = ['f3','f4','f5','f6','f7'];
+  const scrollBg = $('#scrollbg'), vscrim = $('#vscrim');
+  /* ── PING-PONG via canvas + seeked events ───────────────────────────────
+     Video stays permanently paused. We drive currentTime in small steps;
+     each seeked event fires when the frame is decoded → drawImage to canvas.
+     Lead-in: forward at SB_RATE. Tail (last SB_LOOP seconds): ping-pong.
+     No native playback rate competes — perfect frame-accurate control.
+     ────────────────────────────────────────────────────────────────────── */
+  const SB_RATE = 0.2, SB_LOOP = 0.5;
+  let sbDur = 0, sbActive = false, sbRaf = null, sbInterval = null, sbSeekedFn = null;
+  if (scrollBg.readyState >= 1 && scrollBg.duration) sbDur = scrollBg.duration;
+  scrollBg.addEventListener('loadedmetadata', () => { sbDur = scrollBg.duration; });
+  const sbMark = i => sbDur * i / SCROLL_FRAMES.length;
+
+  // Canvas that replaces the video element visually
+  const sbCanvas = document.createElement('canvas');
+  sbCanvas.className = 'abs bgfill';
+  sbCanvas.style.cssText = 'left:0;top:0;display:none;z-index:0;transform:scale(1.12);transform-origin:top left;filter:blur(9px);';
+  scrollBg.parentNode.insertBefore(sbCanvas, scrollBg);
+  scrollBg.style.display = 'none'; // video hidden; canvas is the display surface
+  const sbCtx = sbCanvas.getContext('2d');
+
+  function scrollBgStop(){
+    sbActive = false;
+    if (sbRaf){ cancelAnimationFrame(sbRaf); sbRaf = null; }
+    if (sbInterval){ clearInterval(sbInterval); sbInterval = null; }
+    if (sbSeekedFn){ scrollBg.removeEventListener('seeked', sbSeekedFn); sbSeekedFn = null; }
+    sbCanvas.style.display = 'none';
+    if (vscrim) vscrim.style.display = 'none';
+  }
+
+  function scrollBgEnter(id){
+    const i = SCROLL_FRAMES.indexOf(id);
+    scrollBgStop();
+    if (i < 0) return;
+    if (!sbDur && scrollBg.duration) sbDur = scrollBg.duration;
+    if (!sbDur){ scrollBg.addEventListener('loadedmetadata', () => scrollBgEnter(id), { once:true }); return; }
+
+    // Size canvas to match video (do it every entry; setting .width clears but we redraw anyway)
+    sbCanvas.width = scrollBg.videoWidth || 1920;
+    sbCanvas.height = scrollBg.videoHeight || 1080;
+
+    sbCanvas.style.display = 'block';
+    if (vscrim) vscrim.style.display = 'block';
+    sbActive = true;
+
+    const start = sbMark(i), end = Math.min(sbMark(i + 1), sbDur - 0.04);
+    const loopStart = Math.max(start, end - SB_LOOP);
+    let rafT = start, dir = 1, lastMs = null, seeking = false;
+
+    function drawFrame(){
+      if (scrollBg.readyState >= 2) sbCtx.drawImage(scrollBg, 0, 0, sbCanvas.width, sbCanvas.height);
+    }
+
+    function onSeeked(){
+      if (!sbActive){ scrollBg.removeEventListener('seeked', onSeeked); sbSeekedFn = null; return; }
+      drawFrame();
+      seeking = false;
+    }
+    sbSeekedFn = onSeeked;
+    scrollBg.addEventListener('seeked', onSeeked);
+
+    let lastT = performance.now();
+    function advance(){
+      if (!sbActive){ clearInterval(sbInterval); sbInterval = null; scrollBg.removeEventListener('seeked', onSeeked); sbSeekedFn = null; return; }
+      const now = performance.now();
+      const dt = Math.min((now - lastT) / 1000, 0.05);
+      lastT = now;
+      if (rafT < loopStart){
+        rafT += dt * SB_RATE;
+      } else {
+        rafT += dt * SB_RATE * dir;
+        if (rafT >= end)       { dir = -1; rafT = end - (rafT - end); }
+        if (rafT <= loopStart) { dir =  1; rafT = loopStart + (loopStart - rafT); }
+      }
+      try { scrollBg.currentTime = rafT; } catch(e){}
+    }
+
+    // 30fps interval — fires even in background tabs (unlike RAF)
+    sbInterval = setInterval(advance, 33);
+  }
+
+  /* reusable map overlay: the cleaned parchment unrolls over a blurred dark-85% backdrop.
+     On f3 (advance=true) the ✕/Fold button advances to f4; on f4–f7 it just closes. */
+  const mapov = $('#mapov'), mapPaper = $('#mapov .mpaper'), mapFold = $('#mapov-fold');
+  let mapAdvance = false, mapBusy = false;
+  /* open: the chart unrolls left->right like a scroll, leaning out of the dark then flattening
+     onto the table, sharpening as it settles. Deliberate (720ms, drawer curve). */
+  function openMap(advance){
+    mapAdvance = !!advance; mapBusy = false;
+    mapov.classList.add('show'); crewHost.classList.remove('on');
+    mapPaper.style.transition = 'none';
+    mapPaper.style.clipPath = 'inset(0 100% 0 0)';
+    mapPaper.style.transform = 'rotateY(-14deg) translateZ(-60px)';
+    mapPaper.style.filter = 'blur(5px) brightness(.82)';
+    void mapPaper.offsetWidth;                                   // commit start state
+    mapPaper.style.transition = 'clip-path 720ms cubic-bezier(0.32,0.72,0,1),transform 720ms cubic-bezier(0.32,0.72,0,1),filter 540ms ease-out';
+    mapPaper.style.clipPath = 'inset(0 0% 0 0)';
+    mapPaper.style.transform = 'rotateY(0deg) translateZ(0)';
+    mapPaper.style.filter = 'blur(0) brightness(1)';
+    playSample('paper');                                         // chart unrolls
+    setTimeout(() => crewHost.classList.add('on'), 640);         // intel dots breathe in after
+  }
+  /* fold: rolls back up the way it came and leans back into the dark — snappier than the open
+     (440ms, strong ease). Enter deliberate, exit fast. */
+  function foldMap(){
+    if (mapBusy) return; mapBusy = true; crewHost.classList.remove('on');
+    playSample('paper');                                         // chart rolls back up
+    mapPaper.style.transition = 'clip-path 440ms cubic-bezier(0.77,0,0.175,1),transform 440ms cubic-bezier(0.77,0,0.175,1),filter 360ms ease-out';
+    mapPaper.style.clipPath = 'inset(0 100% 0 0)';
+    mapPaper.style.transform = 'rotateY(-12deg) translateZ(-50px)';
+    mapPaper.style.filter = 'blur(4px) brightness(.85)';
+    setTimeout(() => { mapov.classList.remove('show'); mapBusy = false; if (mapAdvance) next(); }, 430);
+  }
+  mapFold.addEventListener('click', (e) => { e.stopPropagation(); foldMap(); });
+
+  /* crew & Marine intel — mirrors the Figma "Screen/World Map" scatter: many small ~17px dots over
+     the chart. Red = rival pirate crews, Blue = Marines, lights = You (still). A few carry named
+     intel on hover. Figma dot coords (fx,fy) are mapped onto our parchment (~79% of Figma's, same centre). */
+  const crewHost = $('#crewdots');
+  const FX_CX = 852, FX_CY = 559, MAP_CX = 862, MAP_CY = 558, MAP_S = 0.79;  // Figma->our-parchment mapping
+  const mapX = fx => Math.round(MAP_CX + (fx + 8 - FX_CX) * MAP_S);
+  const mapY = fy => Math.round(MAP_CY + (fy + 8 - FX_CY) * MAP_S);
+  const CREWS = [
+    { fx:1089, fy:294, side:'you', name:'Your Ship', desc:'You are here — chart your course before the others claim the lead.' },
+    { fx:1016, fy:415, side:'enemy', name:'Red Hair Pirates', desc:"Shanks's crew — one of the Four Emperors of the New World." },
+    { fx:866, fy:286, side:'marine', name:'Marine Headquarters', desc:"The Navy's main force — the iron fist of the World Government." },
+    { fx:691, fy:371, side:'enemy', name:'Heart Pirates', desc:'Trafalgar Law, the Surgeon of Death, cuts a clever path.' },
+    { fx:691, fy:791, side:'enemy', name:'Kid Pirates', desc:'Eustass Kid answers every slight with magnetised iron.' },
+    { fx:606, fy:713, side:'marine', name:'Cipher Pol', desc:'Shadow agents of the Gorosei — they answer to no flag.' },
+    { fx:1067, fy:841, side:'marine', name:'Marine G-5', desc:'The lawless unit so brutal even pirates give it a wide berth.' },
+    { fx:1117, fy:423, side:'marine', name:'Vice-Admiral Fleet', desc:'Patrol squadrons combing the Grand Line for fresh rookies.' },
+    { fx:988, fy:670, side:'enemy', name:'Beasts Pirates', desc:"Kaido's army of Zoan beasts — brutal and relentless." },
+    { fx:970, fy:321, side:'enemy', name:'Blackbeard Pirates', desc:'Marshall D. Teach hunts Devil Fruits and the throne of the seas.' },
+    { fx:866, fy:646, side:'enemy', name:'Hawkins Pirates', desc:'Basil Hawkins reads the cards before he ever draws a blade.' },
+    { fx:773, fy:304, side:'enemy', name:'On Air Pirates', desc:'Scratchmen Apoo turns sound into shrapnel and allies into bait.' },
+    { fx:756, fy:687, side:'enemy', name:'Fire Tank Pirates', desc:'Capone Bege, a mob boss who carries a fortress in his chest.' },
+    { fx:906, fy:472, side:'marine', name:'Marine Vanguard', desc:'Front-line cutters racing you to the freshest bounties.' },
+    { fx:1063, fy:488, side:'enemy', name:'Bonney Pirates', desc:'Jewelry Bonney bends age itself to slip every trap.' },
+    { fx:970, fy:832, side:'enemy', name:'Drake Pirates', desc:'X Drake, an allosaurus Zoan hiding a Marine secret.' },
+    { fx:767, fy:415, side:'enemy', name:'Fallen Monk Pirates', desc:'Urouge grows stronger the harder you hit him.' },
+    { fx:775, fy:544, side:'enemy', name:'Sun Pirates', desc:'Fishman corsairs who break chains and free the enslaved.' },
+    { fx:931, fy:497, side:'enemy', name:'Golden Lion Pirates', desc:'Shiki the Flying Pirate sails the sky to spite Roger.' },
+    { fx:791, fy:388, side:'enemy', name:'Cross Guild', desc:'Buggy fronts a bounty empire built on borrowed legends.' },
+    { fx:953, fy:294, side:'enemy', name:'Barto Club', desc:'Bartolomeo raises an unbreakable barrier for his idol.' },
+    { fx:674, fy:277, side:'enemy', name:'Beautiful Pirates', desc:'Cavendish — a vain blade with a murderous sleepwalker inside.' },
+    { fx:606, fy:791, side:'marine', name:'SWORD Operatives', desc:'Undercover Marines hunting in the dark, off every record.' },
+    { fx:1117, fy:746, side:'enemy', name:'Big Mom Pirates', desc:'Charlotte Linlin rules Totto Land with a monstrous appetite.' },
+    { fx:1049, fy:553, side:'enemy', name:'Caribou Pirates', desc:'Wet-Haired Caribou drowns his marks in a logia swamp.' },
+    { fx:1063, fy:381, side:'enemy', name:'New Fishman Pirates', desc:'Hody Jones, a supremacist juiced on Energy Steroids.' },
+    { fx:674, fy:553, side:'enemy', name:'Foxy Pirates', desc:'Foxy cheats every Davy Back Fight he can rig.' },
+    { fx:572, fy:601, side:'enemy', name:'Bellamy Pirates', desc:'Bellamy the Hyena springs in fast and laughs louder.' },
+    { fx:634, fy:630, side:'enemy', name:'Kuja Pirates', desc:"Boa Hancock's Amazon warriors turn admirers to stone." },
+    { fx:580, fy:535, side:'enemy', name:'Germa 66', desc:'The Vinsmoke clone army sells war to the highest bidder.' },
+    { fx:606, fy:363, side:'enemy', name:'Giant Warrior Pirates', desc:'Dorry and Brogy, ancient giants still settling a duel.' },
+    { fx:656, fy:696, side:'enemy', name:'Whitebeard Remnants', desc:'Marco the Phoenix guards what the old Emperor left behind.' },
+    { fx:691, fy:857, side:'enemy', name:'Spade Pirates', desc:'Fierce rookies chasing the very same horizon you are.' },
+    { fx:589, fy:277, side:'enemy', name:'Donquixote Remnants', desc:"Dressrosa's puppet-masters, scattered but still venomous." },
+    { fx:709, fy:269, side:'enemy', name:'Thriller Bark Crew', desc:'Gecko Moria steals shadows to crew a ghost armada.' },
+    { fx:816, fy:755, side:'enemy', name:'Arlong Pirates', desc:'Saw-toothed fishmen who think the sea belongs to them.' },
+    { fx:597, fy:841, side:'enemy', name:'Krieg Armada', desc:'Don Krieg fights dirty with a hold full of hidden guns.' },
+    { fx:563, fy:432, side:'enemy', name:'Roger Pirates', desc:"Ghosts of the last era — the King's own crew set this race in motion." },
+    { fx:798, fy:560, side:'enemy', name:'Rocks Pirates', desc:'A legend of monsters that once made the whole world tremble.' }
+  ];
+  CREWS.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'cdot ' + c.side; d.style.left = mapX(c.fx) + 'px'; d.style.top = mapY(c.fy) + 'px';
+    // breathing lives on .cd-core; stagger so none pulse in lockstep. Tooltip is a sibling → stays still.
+    d.innerHTML = `<span class="cd-core" style="animation-delay:${c.side!=='you' ? (i%7)*0.32 : 0}s"></span>`
+      + `<span class="ctip ${c.side}"><b class="f-fast">${c.name}</b><span class="f-type">${c.desc}</span></span>`;
+    d.addEventListener('mouseenter', () => playSonar(i));    // each intel dot keeps its own sonar tone
+    crewHost.appendChild(d);
+  });
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-action]'); if (!el) return;
+    const a = el.dataset.action;
+    if (a === 'next') next(); else if (a === 'restart') restart();
+  });
+
+  /* frame 1 — Play reveals the fields; type any captain's name + any password (shown as X marks),
+     Play (or Enter) proceeds once valid. Both render in Fasthand. */
+  let f1Revealed = false;
+  function armEnterReveal(){
+    const btn = $('#f1-enter');
+    btn.style.opacity = '0'; btn.style.pointerEvents = 'none';
+    function show(){ btn.style.opacity='1'; btn.style.pointerEvents=''; }
+    document.addEventListener('pointerdown', show, {once:true});
+  }
+  // reveal Play button on first user gesture (dismisses browser's native video controls)
+  armEnterReveal();
+  const inUser = $('#in-user'), inPass = $('#in-pass');
+  function f1Valid(){ return inUser.value.trim().length > 0 && inPass.value.length > 0; }
+  function syncReady(){ $('#f1-enter').classList.toggle('ready', f1Valid()); }
+  function lockInput(el){
+    if (!el.value.trim()) return;
+    el.setAttribute('readonly', '');
+    el.classList.add('locked');
+    el.classList.remove('stamping');
+    void el.offsetWidth;
+    el.classList.add('stamping');
+  }
+  function resetForm(){
+    f1Revealed = false; $('#f1-enter').classList.remove('ready');
+    $('#f1-fields').style.display = 'none';
+    [inUser, inPass].forEach(el => { el.value = ''; el.removeAttribute('readonly'); el.classList.remove('locked','stamping'); });
+    armEnterReveal();
+  }
+  $('#f1-enter').addEventListener('click', () => {
+    const v = $('#f1-video'); if (v) v.play().catch(()=>{});   // gesture forces playback
+    if (!f1Revealed) { f1Revealed = true; $('#f1-fields').style.display = 'block'; inUser.focus(); }
+    else if (f1Valid()) { playSample('correct'); next(); }   // only once username has @gmail.com and password isn't empty
+  });
+  [inUser, inPass].forEach(el => el.addEventListener('click', e => e.stopPropagation()));
+  inUser.addEventListener('blur', () => lockInput(inUser));
+  inPass.addEventListener('blur', () => lockInput(inPass));
+  let _lastScribble = 0;
+  function scribble(){ const t = performance.now(); if (t - _lastScribble < 80) return; _lastScribble = t; playSample('scribble'); }
+  inUser.addEventListener('input', () => { syncReady(); scribble(); });
+  inUser.addEventListener('keydown', e => { if (e.key === 'Enter' && f1Valid()) { playSample('correct'); next(); } });
+  // password: each printable key becomes an X (real content ignored); Enter submits when valid
+  inPass.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { if (f1Valid()) { playSample('correct'); next(); } return; }
+    if (e.key === 'Backspace') { e.preventDefault(); inPass.value = inPass.value.slice(0, -1); syncReady(); scribble(); }
+    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); inPass.value += 'X'; syncReady(); scribble(); }
+  });
+
+  /* frame 2 — dots open Source/Overlays. dot 0 = True Path; dots 1-7 = Decoy 1-7.
+     Decoy: click returns straight to frame 2. True Path: 2 parts, then -> frame 3. */
+  const OV = 'Assets/2.images/Source%3AOverlays/Overlay/';
+  const TRUE_DOT = 0;
+  const overlay = $('#f2-overlay'), ovImg = $('#f2-overlay-img');
+  let truePathStage = 0;
+  function closeOverlay(){
+    if (overlay.classList.contains('ov-open')) playSample('paper');
+    overlay.classList.remove('ov-open');
+    overlay.classList.add('ov-close');
+    setTimeout(() => { overlay.style.display = 'none'; overlay.classList.remove('ov-close'); }, 230);
+  }
+  function openOverlay(idx){
+    playSample('paper');
+    if (idx === TRUE_DOT){ truePathStage = 0; ovImg.src = OV + 'True%20Path.png'; overlay.dataset.kind = 'true'; }
+    else { ovImg.src = OV + 'Decoy%20' + idx + '.png'; overlay.dataset.kind = 'decoy'; }
+    overlay.classList.remove('ov-close');
+    overlay.style.display = 'flex';
+    void overlay.offsetWidth;
+    overlay.classList.add('ov-open');
+  }
+  /* scatter the 8 dots to fresh non-overlapping spots within the 909x767 play area */
+  function shuffleDots(){
+    const dots = $$('#f2-dots .gdot'), W = 909, H = 767, S = 100, placed = [];
+    dots.forEach(d => {
+      let x, y, tries = 0;
+      do { x = Math.random()*(W-S); y = Math.random()*(H-S); tries++; }
+      while (tries < 60 && placed.some(p => Math.abs(p.x-x) < S && Math.abs(p.y-y) < S));
+      placed.push({x,y}); d.style.left = x + 'px'; d.style.top = y + 'px';
+    });
+  }
+  /* randomise sonarPing period per gdot so they never lock-step */
+  $$('#f2-dots .gdot').forEach(d => {
+    d.style.setProperty('--dp', (3.5 + Math.random()*4).toFixed(2) + 's');
+    d.addEventListener('click', (e) => { e.stopPropagation(); openOverlay(+d.dataset.dot); });
+    // sound every visual ping: the sonarPing animation loops forever, so re-fire each iteration
+    const img = d.querySelector('img'), di = +d.dataset.dot;
+    if (img) img.addEventListener('animationiteration', (e) => {
+      if (e.animationName && e.animationName.indexOf('sonarPing') === -1) return;
+      const a = $('.screen.is-active'); if (a && a.dataset.screen === 'f2') playSonar(di);
+    });
+  });
+  /* stagger breathing delays on code keys */
+  $$('#codeKeys .key').forEach((k, i) => {
+    k.style.setProperty('--kb-delay', (i * 0.55).toFixed(2) + 's');
+    k.style.setProperty('--kb-dur',  (3.6 + i * 0.3).toFixed(2) + 's');
+  });
+  overlay.addEventListener('click', () => {
+    if (overlay.dataset.kind === 'true'){
+      if (truePathStage === 0){ truePathStage = 1; ovImg.src = OV + 'True%20Path%20Part%202.png'; sfx.good(); }
+      else { closeOverlay(); next(); }     // True Path complete -> frame 3
+    } else {                               // Decoy -> red shock, the sea darkens, try again
+      closeOverlay(); sfx.bad(); shockAt(); setVig('f2', .92); setTimeout(() => setVig('f2'), 320);
+    }
+  });
+
+  /* frame 4 landmark dots (283:968) — single Dot/dot.png, rows 2,1,2,1,2,1,2 flipped */
+  const grid = $('#f4-targets'); const f4Dots = [];
+  [2,1,2,1,2,1,2].forEach((row,i) => {
+    const c = document.createElement('div');
+    c.style.cssText = `grid-column:${i+1};grid-row:${row};display:flex;align-items:center;justify-content:center;transform:scaleY(-1);`;
+    c.innerHTML = '<div class="dot4"><div class="dot4-r dot4-r3"></div><div class="dot4-r dot4-r2"></div><div class="dot4-inner"></div></div>';
+    grid.appendChild(c);
+    f4Dots[i] = c.querySelector('.dot4');   // index 0..6 == anchor 0..6 (left -> right)
+  });
+
+  /* ship rides the invisible track: each marked word advances it to the next anchor
+     (computed from the landmarks grid). After the 7th it runs to the path end, parks
+     1s and fades out. The parked anchor dot lights to 100% beneath the ship. */
+  const F4_ANCHORS = [[187,921],[313,783],[439,921],[565,783],[691,921],[816,783],[942,921]];
+  const SHIP_START = [-30,985], SHIP_END = [1360,905];
+  const shipEl = $('#f4-ship');
+  let f4Step = 0, shipPos = SHIP_START.slice();
+  // bow points right in the sprite, so heading 0deg == bow-right; atan2 maps directly
+  function faceShip(toX,toY){
+    const deg = Math.atan2(toY - shipPos[1], toX - shipPos[0]) * 180 / Math.PI;
+    shipEl.style.transform = `translate(-50%,-50%) rotate(${deg}deg)`;
+  }
+  function moveShip(x,y){ faceShip(x,y); shipEl.style.left = x + 'px'; shipEl.style.top = y + 'px'; shipPos = [x,y]; }
+  function advanceShip(){
+    if (f4Step >= F4_ANCHORS.length) return;
+    const fromPos = shipPos.slice();
+    moveShip(F4_ANCHORS[f4Step][0], F4_ANCHORS[f4Step][1]); spawnWake(fromPos);   // turn toward + sail to anchor (leaves a wake)
+    if (f4Dots[f4Step]) f4Dots[f4Step].classList.add('lit');       // dot 100% under ship
+    f4Step++;
+    if (f4Step === F4_ANCHORS.length){                             // all 7 -> finish run
+      setTimeout(() => {
+        moveShip(SHIP_END[0], SHIP_END[1]);                        // turn toward + sail to path end
+        setTimeout(() => { shipEl.style.opacity = '0'; }, 950);    // park, fade to 0 over 1s
+      }, 950);
+    }
+  }
+  function resetShip(){
+    f4Step = 0; shipEl.style.opacity = '1'; shipPos = SHIP_START.slice();
+    shipEl.style.left = SHIP_START[0] + 'px'; shipEl.style.top = SHIP_START[1] + 'px'; shipPos = SHIP_START.slice();
+    faceShip(F4_ANCHORS[0][0], F4_ANCHORS[0][1]);                  // point toward first anchor
+    f4Dots.forEach(d => d && d.classList.remove('lit'));
+  }
+  /* UI/Pip words: hover shows the highlight, click locks it (Default) and reveals the
+     matching word in the right-side answer list. */
+  const norm = s => s.trim().toLowerCase();
+  $$('#f4-scroll .mark').forEach(m => m.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (m.classList.contains('locked')) return;          // each word advances the ship once
+    m.classList.add('locked', 'stamp'); sfx.lock();      // wax-seal stamp + thud
+    const r = $$('.rword').find(w => w.dataset.word === norm(m.textContent));
+    if (r) r.classList.add('show');                      // matching word burns in on the right
+    advanceShip();
+    if ($$('#f4-scroll .mark.locked').length === $$('#f4-scroll .mark').length) revealLoc();  // all 7 -> location field
+  }));
+  function revealLoc(){ const li = $('#loc-input'); if (!li) return; li.classList.add('reveal'); sfx.good(); setTimeout(() => li.focus(), 320); }
+  function resetF4(){
+    $$('#f4-scroll .mark').forEach(m => m.classList.remove('locked'));
+    $$('.rword').forEach(w => w.classList.remove('show', 'typed'));
+    const li = $('#loc-input'); if (li){ li.classList.remove('reveal'); li.value = ''; }
+    const sc = $('#f4-scroll'); if (sc) sc.scrollTop = 0;
+    resetShip();
+  }
+
+  /* frame 5 — Game/Word Highlight. Code 311253 spells NEEDLE (N,E,E,D,L,E).
+     Wrong digit -> straight back to frame 2. Correct code -> word7 -> (400ms) word8
+     -> (300ms) word9, dissolving in the Continue button (the only path to f6). */
+  const SLOT_X = [149,297,446,594,744,892];
+  const EXPECT = ['3','1','1','2','5','3'];
+  const LETTERS = ['N','E','E','D','L','E'];
+  let pos = 0; const digitsLayer = $('#codeDigits'); const cont = $('#code-continue');
+  function slotSpan(ch,i){
+    return `<span class="abs f-fast" style="left:${SLOT_X[i]}px;top:503px;width:93px;height:74px;display:flex;align-items:center;justify-content:center;font-size:48px;color:var(--lights);">${ch}</span>`;
+  }
+  function renderDigits(){                           // digits 3-1-1-2-5-3 appear as typed (Fasthand)
+    digitsLayer.innerHTML = EXPECT.slice(0,pos).map((ch,i) => slotSpan(ch,i)).join('');
+  }
+  /* render a centered row of 6 chars in the digitsLayer (used by revealNeedle) */
+  function renderCentered(chars){
+    digitsLayer.innerHTML = chars.map(ch =>
+      `<span class="f-fast" style="flex-shrink:0;width:83px;height:74px;display:flex;align-items:center;justify-content:center;font-size:48px;color:var(--lights);">${ch}</span>`
+    ).join('');
+  }
+
+  function revealNeedle(){                           // flicker-decode into NEEDLE — no glow
+    const rnd = 'NEEDLXAOTRIS'; let n = 0;
+    const flick = () => {
+      renderCentered(LETTERS.map(() => rnd[Math.floor(Math.random()*rnd.length)]));
+      if (++n < 5) setTimeout(flick, 70);
+      else { renderCentered(LETTERS); sfx.needle(); }  // plain --lights, no text-shadow
+    };
+    flick();
+  }
+  function resetCode(){
+    pos = 0; digitsLayer.innerHTML = '';
+    digitsLayer.style.cssText = '';   // undo centered layout from codeComplete
+    $('#codeKeys').style.display = ''; $('#codeSlots').style.display = '';
+    $('#f5').classList.remove('solved');
+    cont.style.display = 'none'; cont.style.opacity = '0'; cont.style.left = '740px'; cont.style.top = '617px';
+  }
+  function codeComplete(){
+    const FADE = .45;
+    _twTimers.forEach(clearTimeout); _twTimers.length = 0;
+
+    /* ACT 1 — everything except the digit row dissolves at once */
+    const sideEls = [$('#f5-title .smk'), $('#f5-desc')];
+    sideEls.forEach(el => {
+      if (!el) return;
+      el.getAnimations().forEach(a => a.cancel());
+      if (MO) animate(el, { opacity:[1,0] }, { duration:FADE, ease:'easeIn' });
+      else el.style.opacity = '0';
+    });
+    const keys = $('#codeKeys');
+    if (MO) animate(keys, { opacity:[1,0] }, { duration:FADE, ease:'easeIn' });
+    else keys.style.opacity = '0';
+    // scattered digit row fades too
+    if (MO) animate(digitsLayer, { opacity:[1,0] }, { duration:FADE, ease:'easeIn' });
+    else digitsLayer.style.opacity = '0';
+
+    /* ACT 2 — after dissolve, digits re-appear centered */
+    setTimeout(() => {
+      sideEls.forEach(el => { if (el){ el.getAnimations().forEach(a=>a.cancel()); el.style.opacity='0'; } });
+      keys.getAnimations().forEach(a=>a.cancel()); keys.style.display = 'none';
+
+      const cenW = 570;
+      digitsLayer.style.cssText = `position:absolute;left:${Math.round((1728-cenW)/2)}px;top:480px;`
+        + `width:${cenW}px;display:flex;justify-content:center;gap:12px;opacity:0;`;
+      renderCentered(EXPECT);
+      if (MO) animate(digitsLayer, { opacity:[0,1], y:[-16,0] }, { duration:.5, ease:[.16,1,.3,1] });
+      else digitsLayer.style.opacity = '1';
+
+      /* ACT 3 — once centered, flicker-decode to NEEDLE then advance */
+      setTimeout(() => {
+        revealNeedle();
+        setTimeout(() => cleanAdvance('f6'), 1900);
+      }, 580);
+    }, Math.round(FADE * 1000) + 100);
+  }
+  const keyPulse = (k, cls) => { k.classList.remove('kp-correct','kp-wrong'); void k.offsetWidth; k.classList.add(cls); };
+  $$('#codeKeys .key').forEach(k => {
+    // whisper of danger the first time the cursor settles on a key (resets on leave)
+    k.addEventListener('mouseenter', () => playSample('glass'));
+    k.addEventListener('click', () => {
+      if (pos >= 6) return;
+      if (k.dataset.key === EXPECT[pos]) {
+        pos++; playSample('correct'); renderDigits();
+        keyPulse(k, 'kp-correct');                                // gold confirm flash on the pressed key
+        const last = digitsLayer.lastElementChild; if (last) last.classList.add('slot-roll');
+        if (pos === 6) codeComplete();
+      } else { playSample('wrong'); keyPulse(k, 'kp-wrong'); lifeFlashback(); }   // wrong -> red slam, then the journey rewinds
+    });
+  });
+
+  /* frame 6 — Ship/Frame 5 variants; arrows cycle, never advance */
+  const SF = 'Assets/2.images/Ship%3AFrame/';
+  const SFV = '?v=' + Date.now();
+  const ships = [
+    { name:'Barrel',      img:'Barrel.png',      x:280, y:160, w:125, h:125, price:'100', cap:'1',     str:'Weak', desc:"Sailing in a wooden barrel is a desperate fool's gamble, landlubber. Every cruel wave tosses you blindly while you sit crammed inside like a salted herring. You have no sail nor wheel, leaving you at the mercy of the tide dragging you to parts unknown. Still, bobbing in a stinking cask easily beats dangling from a hangman's rope!" },
+    { name:'Sloop',       img:'Sloop.png',       x:249, y:92,  w:187, h:222, price:'1K',  cap:'2-4',   str:'Fine', desc:"Boarding a single-masted sloop is like saddling a swift wind-hound, landlubber. She catches every breeze, darting across the waves so fast your stomach stays behind. Her shallow draft lets us slip into hidden coves where heavy navy warships run aground. The deck is cramped and soaked in sea spray, but her wicked speed makes her a true pirate's dream!" },
+    { name:'Schooner',    img:'Schooner.png',    x:174, y:32,  w:301, h:302, price:'10K', cap:'2-4',   str:'Fine', desc:"A schooner's twin masts slice the wind like a sharp cutlass, landlubber. Her clever sails let us cut close to the breeze, making it easy to run down fat merchantmen. The deck pitches wildly beneath your boots, yet she glides over the surf with terrifying grace. Packed with just enough cannons and cutthroats, she's a beautiful beast built strictly for plunder!" },
+    { name:'Brigantines', img:'Briganites.png', x:200, y:47,  w:287, h:287, price:'10M', cap:'6-10',  str:'Fine', desc:"Step aboard a brigantine, landlubber, and feel the power of a true two-masted hunter. Her square sails catch the gale, letting her turn faster than a startled gull to dodge navy patrols. Her thick timbers groan as she cuts the swell, packing enough iron cannons to splinter a merchant's hull. She's a sturdy floating fortress built for a proper pirate's war!" },
+    { name:'Galleons',    img:'Galleons.png',    x:165, y:23,  w:328, h:328, price:'10B', cap:'20-40', str:'Fine', desc:"Boarding a mighty galleon is like commanding a floating wooden castle, landlubber. She catches the wind slowly, sailing as heavy as a slumbering leviathan. Yet, her massive broadsides can blow a royal warship straight to Davy Jones. It takes an army of cutthroats to run her, but from that high deck, you rule the sea!" }
+  ];
+  let shipIdx = 0;
+  const pipHost = $('#ship-pips');
+  pipHost.innerHTML = ships.map(() => '<span style="width:15px;height:15px;border-radius:50%;"></span>').join('');
+  const pipEls = $$('#ship-pips span');
+  function renderShip(){
+    const s = ships[shipIdx];
+    const img = $('#ship-img');
+    img.src = SF + s.img + SFV;
+    img.style.cssText = `position:absolute;left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;object-fit:contain;`;
+    $('#ship-name').textContent  = s.name;
+    $('#ship-price').textContent = s.price;
+    $('#ship-cap').textContent   = s.cap;
+    $('#ship-str').textContent   = s.str;
+    const desc = $('#ship-desc'); desc.textContent = s.desc; splitSmoke(desc);
+    pipEls.forEach((p,i) => p.style.background = (i === shipIdx) ? '#F7F2EB' : 'rgba(247,242,235,0.2)');
+  }
+  function shipStep(dir,e){ e.stopPropagation(); shipIdx = (shipIdx + dir + ships.length) % ships.length; renderShip(); }
+  $('#ship-next').addEventListener('click', (e) => { playSample('ropeNext'); shipStep(1,e); });
+  $('#ship-prev').addEventListener('click', (e) => { playSample('ropeBack'); shipStep(-1,e); });
+  renderShip();
+
+  /* ── f6 arrow float (Motion): started in onEnter('f6') so screen is live ── */
+  let _f6ArrowAnims = [null, null];
+  function startArrowFloats(){
+    if (MO){
+      try{ _f6ArrowAnims[0] && _f6ArrowAnims[0].cancel(); }catch(e){}
+      try{ _f6ArrowAnims[1] && _f6ArrowAnims[1].cancel(); }catch(e){}
+      _f6ArrowAnims[0] = animate($('#ship-next'), { x:[0,9,0] },  { duration:1.8, repeat:Infinity, ease:'easeInOut' });
+      _f6ArrowAnims[1] = animate($('#ship-prev'), { x:[0,-9,0] }, { duration:1.8, repeat:Infinity, ease:'easeInOut', delay:.35 });
+    }
+  }
+  $('#ship-next').addEventListener('mouseenter', () => { if (_f6ArrowAnims[0]) _f6ArrowAnims[0].pause(); });
+  $('#ship-next').addEventListener('mouseleave', () => { if (_f6ArrowAnims[0]) _f6ArrowAnims[0].play(); });
+  $('#ship-prev').addEventListener('mouseenter', () => { if (_f6ArrowAnims[1]) _f6ArrowAnims[1].pause(); });
+  $('#ship-prev').addEventListener('mouseleave', () => { if (_f6ArrowAnims[1]) _f6ArrowAnims[1].play(); });
+
+  /* ── f6 ship hover sway (Motion): gentle oscillation while pointer is over the ship ── */
+  if (MO) {
+    let idleAnim = animate($('#ship-img'), { x:[-11,11], y:[0,-15,0], rotate:[-2.8,2.8] },
+      { duration:2.6, repeat:Infinity, repeatType:'mirror', ease:'easeInOut' });
+    let swayAnim = null;
+    $('#ship-img').addEventListener('mouseenter', () => {
+      if (idleAnim) idleAnim.cancel();
+      swayAnim = animate($('#ship-img'), { x:[-22,22], y:[0,-20,0], rotate:[-5,5] },
+        { duration:1.7, repeat:Infinity, repeatType:'mirror', ease:'easeInOut' });
+    });
+    $('#ship-img').addEventListener('mouseleave', () => {
+      if (swayAnim){ swayAnim.cancel(); swayAnim = null; }
+      animate($('#ship-img'), { x:0, y:0, rotate:0 }, { duration:.25, ease:[.16,1,.3,1] });
+      idleAnim = animate($('#ship-img'), { x:[-4,4], y:[0,-8,0], rotate:[-1.2,1.2] },
+        { duration:3.4, repeat:Infinity, repeatType:'mirror', ease:'easeInOut' });
+    });
+  }
+
+  /* ── f6 ship creak: looping timber groan tied to hover, killed instantly on leave ── */
+  (function(){ const img = $('#ship-img'); if (!img) return; let creak = null;
+    img.addEventListener('mouseenter', () => { if (!creak) creak = playSample('creak', 1, { loop:true }); });
+    img.addEventListener('mouseleave', () => { if (creak){ try { creak.stop(); } catch(e){} creak = null; } });
+  })();
+
+  /* Map/World widget (top-right, f4–f7) opens the same reusable map overlay; Fold just closes it */
+  $$('.mapworld').forEach(b => { b.style.cursor = 'pointer';
+    b.addEventListener('mouseenter', () => playSample('paper', .45));   // soft rustle on hover
+    b.addEventListener('click', (e) => { e.stopPropagation(); openMap(false); }); });
+
+  /* ============ PT2 — "Dead Reckoning" systems ============ */
+
+  /* --- audio: tiny Web Audio synth, lazy-built on first gesture --- */
+  let actx = null;
+  function ac(){ if (!actx){ try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+    if (actx && actx.state === 'suspended') actx.resume(); return actx; }
+  function tone(f, d, type, g, slideTo){ const c = ac(); if (!c) return;
+    const o = c.createOscillator(), v = c.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    if (slideTo) o.frequency.linearRampToValueAtTime(slideTo, c.currentTime + d);
+    v.gain.value = 0; v.gain.linearRampToValueAtTime(g || .16, c.currentTime + .01);
+    v.gain.exponentialRampToValueAtTime(.0001, c.currentTime + d);
+    o.connect(v).connect(c.destination); o.start(); o.stop(c.currentTime + d + .02); }
+  const sfx = {
+    tick(){ tone(220, .06, 'square', .12); },
+    good(){ tone(520, .12, 'triangle', .16, 720); },
+    bad(){ tone(150, .32, 'sawtooth', .2, 70); },
+    lock(){ tone(180, .12, 'sine', .18); tone(90, .18, 'sine', .14); },
+    needle(){ [523,659,784].forEach((f,i) => setTimeout(() => tone(f, .7, 'triangle', .12), i*90)); },
+    success(){ [392,523,659,784].forEach((f,i) => setTimeout(() => tone(f, 1.1, 'sine', .12), i*140)); },
+    rumble(){ tone(60, .6, 'sawtooth', .2, 40); },
+    chime(){ tone(880, .4, 'sine', .12, 1320); }
+  };
+
+  /* --- sampled audio: real One Piece files. Two buses off one AudioContext:
+     a music bus for the Drums score (ramps per frame) and an SFX bus capped low
+     so the diegetic UI sounds stay under the music, never on top of it. --- */
+  const AUD = 'Assets/3.Audio/';
+  // each file carries its OWN calibrated gain — the source recordings span ~45 dB
+  // (Paper/Scribble sit near -45 dB mean, Sonar/Rope near -1.6 dB peak), so a flat
+  // volume left the quiet ones inaudible. g normalises every sample to a similar level.
+  const SAMPLES = {
+    scribble: { f:'Scribble.mp3',            g:2.6 },
+    sonar1:   { f:'Sonar_1.mp3',             g:0.405 },
+    sonar2:   { f:'Sonar_2.mp3',             g:0.405 },
+    paper:    { f:'Paper_unfurls.mp3',       g:2.4 },
+    glass:    { f:'Glass_shatters.mp3',      g:0.45 },
+    lifeflash:{ f:'Lifeflashby.mp3',         g:0.5 },
+    correct:  { f:'Correct_Code_Number.mp3', g:1.3 },
+    wrong:    { f:'wrong_code_number.mp3',   g:0.6 },
+    creak:    { f:'Creaking_Ship.mp3',       g:0.35 },
+    ropeNext: { f:'Rope_release.mp3',        g:0.5 },
+    ropeBack: { f:'Rope_Pull.mp3',           g:0.5 },
+    bubble:   { f:'bubble.mp3',              g:0.6 },
+    click:    { f:'normal_click.mp3',        g:1.0 },
+    hdissolve:{ f:'header_dissolve.mp3',     g:0.32 }
+  };
+  let _sfxGain = null, _buffers = {}, _samplesLoaded = false;
+  function sfxBus(){ const c = ac(); if (!c) return null;
+    if (!_sfxGain){ _sfxGain = c.createGain(); _sfxGain.gain.value = .8; _sfxGain.connect(c.destination); }
+    return _sfxGain; }
+  function loadSamples(){ const c = ac(); if (!c || _samplesLoaded) return; _samplesLoaded = true;
+    Object.entries(SAMPLES).forEach(([k, s]) => {
+      fetch(AUD + encodeURIComponent(s.f)).then(r => r.arrayBuffer())
+        .then(b => c.decodeAudioData(b)).then(buf => { _buffers[k] = buf; }).catch(()=>{}); }); }
+  // play a one-shot (or loop). mult scales the file's calibrated gain (default 1).
+  // returns the source so loops can be stopped (ship creak).
+  function playSample(key, mult, opts){ opts = opts || {};
+    const c = ac(), bus = sfxBus(), buf = _buffers[key], spec = SAMPLES[key];
+    if (!c || !bus || !buf || !spec) return null;
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = !!opts.loop;
+    const g = c.createGain(); g.gain.value = spec.g * (mult != null ? mult : 1);
+    src.connect(g).connect(bus); try { src.start(); } catch(e){ return null; }
+    return src; }
+  // each dot owns a fixed sonar (even index → 1, odd → 2) so it always sounds the same when it pings in
+  const playSonar = (i) => playSample(((i || 0) % 2 === 0) ? 'sonar1' : 'sonar2');
+
+  /* --- the Drums of Liberation score: one looping source, volume escalates f3→f7 --- */
+  let _music = null, _musicGain = null, _musicStarting = false;
+  const MUSIC_VOL = { f3:.135, f4:.27, f5:.405, f6:.54, f7:.765 };   // -10% across the board
+  function startMusic(){ const c = ac(); if (!c || _music || _musicStarting) return; _musicStarting = true;
+    if (!_musicGain){ _musicGain = c.createGain(); _musicGain.gain.value = 0; _musicGain.connect(c.destination); }
+    fetch(AUD + encodeURIComponent('Drums_Of_Liberation.mp3.mp3')).then(r => r.arrayBuffer())
+      .then(b => c.decodeAudioData(b)).then(buf => {
+        _music = c.createBufferSource(); _music.buffer = buf; _music.loop = true;
+        _music.connect(_musicGain); try { _music.start(); } catch(e){}
+      }).catch(()=>{}); }
+  function setMusicFrame(id){ const c = ac(); if (!c) return;
+    const v = MUSIC_VOL[id];
+    if (v != null){ startMusic(); if (_musicGain) _musicGain.gain.linearRampToValueAtTime(v, c.currentTime + .9); }
+    else if (_musicGain){ _musicGain.gain.linearRampToValueAtTime(0, c.currentTime + .6); }   // f0/f1/f2 + restart: fade score out
+  }
+
+  /* --- white noise ambient texture: grain layer, runs entire session --- */
+  let _noiseSrc = null, _noiseGain = null, _noiseStarting = false, _noiseBuf = null;
+  function _applyLoopFade(buf, sampleRate, fadeSecs){
+    const n = Math.floor(fadeSecs * sampleRate);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++){
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < n; i++){
+        const t = i / n;
+        d[i] *= t;
+        d[d.length - 1 - i] *= t;
+      }
+    }
+  }
+  function _launchNoise(){
+    const c = actx; if (!c || _noiseSrc || !_noiseBuf) return;
+    if (c.state !== 'running'){
+      c.addEventListener('statechange', function h(){
+        if (c.state === 'running'){ c.removeEventListener('statechange', h); _launchNoise(); }
+      }); return;
+    }
+    if (!_noiseGain){ _noiseGain = c.createGain(); _noiseGain.gain.value = 0.14; _noiseGain.connect(c.destination); }
+    _noiseSrc = c.createBufferSource(); _noiseSrc.buffer = _noiseBuf; _noiseSrc.loop = true;
+    _noiseSrc.connect(_noiseGain); _noiseSrc.start();
+  }
+  function startNoise(){ if (_noiseStarting) return; _noiseStarting = true;
+    const c = ac(); if (!c) return;
+    if (!_noiseGain){ _noiseGain = c.createGain(); _noiseGain.gain.value = 0.14; _noiseGain.connect(c.destination); }
+    fetch(AUD + encodeURIComponent('white_noise.mp3')).then(r => r.arrayBuffer())
+      .then(b => c.decodeAudioData(b)).then(buf => {
+        _applyLoopFade(buf, c.sampleRate, 0.15);
+        _noiseBuf = buf; _launchNoise();
+      }).catch(()=>{}); }
+
+  /* --- click SFX: fires on every interactive element hit --- */
+  document.addEventListener('pointerdown', e => {
+    if (e.target.closest(CLICK_SEL)) playSample('click');
+  }, { passive: true });
+
+  /* --- compass-needle cursor --- */
+  const rc = $('#rcursor'), rcNd = rc && rc.querySelector('.nd');
+  const CLICK_SEL = 'button,.key,.gdot,.field,.mark,a,input,[data-action],.wave,.bet-dot,.mapworld,#f1-enter,#f6-buy';
+  function distToRect(x, y, r){ const dx = Math.max(r.left-x, 0, x-r.right), dy = Math.max(r.top-y, 0, y-r.bottom); return Math.sqrt(dx*dx+dy*dy); }
+  function isClippedByAncestor(el, r){
+    let p = el.parentElement;
+    while (p && p !== document.body){
+      const ov = getComputedStyle(p).overflowY;
+      if (ov === 'auto' || ov === 'scroll'){
+        const pr = p.getBoundingClientRect();
+        if (r.bottom <= pr.top || r.top >= pr.bottom) return true;
+      }
+      p = p.parentElement;
+    }
+    return false;
+  }
+  function isEffectivelyHidden(el){
+    if (el.classList.contains('bet-dot')) return false;
+    if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') return false;
+    return !!el.closest('[style*="opacity: 0"],[style*="opacity:0"],[style*="display: none"],[style*="display:none"],[style*="visibility: hidden"]');
+  }
+  if (rc){
+    let _baseAngle = 0, _tickFreq = 0, _pointing = false, _idleAngle = 0;
+    // persistent tick loop — drives both idle spin and compass pointing entirely in JS
+    (function tickLoop(){
+      if (rcNd){
+        const t = performance.now() / 1000;
+        if (_pointing){
+          const jitter = Math.sin(t * Math.PI * 2 * _tickFreq) * 12;
+          const angle = _baseAngle + jitter;
+          rcNd.style.transform = `rotate(${angle.toFixed(2)}deg)`;
+          _idleAngle = angle; // keep idle in sync so there's no jump on release
+        } else {
+          if (rc.classList.contains('danger')) {
+            _idleAngle += 4;
+          } else {
+            // two incommensurate sines → non-repeating magnetic drift with hesitations
+            _idleAngle += 0.18 * (Math.sin(t * 1.31) * 0.75 + Math.sin(t * 0.67) * 0.45 + 0.28);
+          }
+          rcNd.style.transform = `rotate(${_idleAngle.toFixed(2)}deg)`;
+        }
+      }
+      requestAnimationFrame(tickLoop);
+    })();
+
+    addEventListener('pointermove', e => {
+      const cx = e.clientX, cy = e.clientY;
+      rc.style.transform = `translate(${cx}px,${cy}px)`;
+      const _fog = document.getElementById('fog-layer');   /* FOG-LAYER cursor hole */
+      if (_fog){ _fog.style.setProperty('--cx', cx + 'px'); _fog.style.setProperty('--cy', cy + 'px'); }
+      let minDist = Infinity, nearestCx = null, nearestCy = null;
+      document.querySelectorAll(CLICK_SEL).forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return;
+        if (r.width > 800 || r.height > 800) return;
+        if (isClippedByAncestor(el, r)) return;
+        if (isEffectivelyHidden(el)) return;
+        const d = distToRect(cx, cy, r);
+        if (d < minDist){ minDist = d;
+          nearestCx = d > 0 ? Math.max(r.left, Math.min(cx, r.right)) : (r.left+r.right)/2;
+          nearestCy = d > 0 ? Math.max(r.top,  Math.min(cy, r.bottom)) : (r.top+r.bottom)/2; }
+      });
+      if (nearestCx !== null){
+        _baseAngle = Math.atan2(nearestCy - cy, nearestCx - cx) * 180 / Math.PI + 90;
+        _tickFreq = Math.max(0.4, Math.min(9, (280 - minDist) / 28));
+        _pointing = true;
+      } else {
+        _pointing = false;
+      }
+      const keepCursor = e.target.closest('.key, .f1-in, .gdot');
+      rc.style.opacity = (minDist === 0 && !keepCursor) ? '0' : '1';
+      rc.classList.toggle('danger', !!(e.target.closest('.gdot') || e.target.closest('.bet-dot')));
+    }, { passive:true });
+  }
+
+  /* --- vignette per frame --- */
+  const VIG = { f1:.55, f2:.78, f3:.55, f4:.5, f5:.78, f6:.4, f7:.32 };
+  function setVig(id, v){ canvas.style.setProperty('--vig-a', v != null ? v : (VIG[id] != null ? VIG[id] : .55)); }
+
+  /* --- cinematic transitions --- */
+  const fx = $('#fx');
+  const TMAP = { f2:'flood', f3:'sink', f4:'unfold', f5:'glitch', f6:'wax', f7:'light', f1:'restart' };
+  const FXSPEC = { flood:[1100,470], sink:[950,410], unfold:[800,360], glitch:[520,230],
+                   wax:[1100,540], light:[800,380], punish:[760,340], restart:[760,340], fade:[520,250] };
+  let fxBusy = false, fxToken = 0;
+  function transitionTo(id, opts){ opts = opts || {};
+    if (fxBusy) return;
+    const type = opts.restart ? 'restart' : opts.punish ? 'punish' : (TMAP[id] || 'fade');
+    const spec = FXSPEC[type], dur = spec[0], swap = spec[1];
+    const my = ++fxToken; fxBusy = true;
+    if (type === 'punish' || type === 'restart'){ const st = $('#stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake'); sfx.rumble(); }
+    else if (type === 'wax' || type === 'light') sfx.chime();
+    // scene depth for the two open-water scene changes — outgoing frame submerges now,
+    // incoming frame surfaces after the swap (motion in z, masked by the water bloom)
+    const depth = (type === 'flood' || type === 'sink');
+    const curScreen = depth ? $('.screen.is-active') : null;
+    if (curScreen) curScreen.classList.add('scene-dive');
+    fx.className = 'fx-' + type;
+    setTimeout(() => {
+      if (curScreen) curScreen.classList.remove('scene-dive');
+      go(id);
+      if (type === 'restart'){ try { scrollBg.currentTime = 0; } catch(e){} }
+      if (depth){ const nxt = $('.screen.is-active'); if (nxt){ nxt.classList.add('scene-rise'); setTimeout(() => nxt.classList.remove('scene-rise'), 720); } }
+      fxBusy = false;
+    }, swap);
+    setTimeout(() => { if (fxToken === my){ fx.removeAttribute('class'); $('#stage').classList.remove('shake'); } }, dur + 40);
+  }
+
+  /* clean Motion fade from the current frame straight into the next — no cinematic stamp.
+     Used when the solved code should simply melt onward into the shipyard. */
+  function cleanAdvance(id){
+    if (fxBusy) return;
+    fxBusy = true;
+    const cur = $('.screen.is-active');
+    if (MO && cur){
+      animate(cur, { opacity: [1, 0] }, { duration: .7, ease: 'easeInOut' });
+      setTimeout(() => {
+        cur.style.opacity = '';
+        go(id);                                          // swap is-active + run onEnter(id)
+        const nxt = $('[data-screen="' + id + '"]');
+        if (nxt){ nxt.style.opacity = '0'; animate(nxt, { opacity: [0, 1] }, { duration: .7, ease: 'easeInOut' }); setTimeout(() => { nxt.style.opacity = ''; }, 740); }
+        fxBusy = false;
+      }, 700);
+    } else { go(id); fxBusy = false; }
+  }
+
+  /* wrong code -> "life flashes before your eyes": the whole journey rewinds like a reel of
+     film spooling backwards — slow enough to read each frame — all the way back to the sea. */
+  function showScreenRaw(id){ $$('.screen').forEach(s => s.classList.toggle('is-active', s.dataset.screen === id)); }
+  function crossTo(id){                        // slow cross-dissolve between two stacked screens
+    const cur = $('.screen.is-active'), nxt = $('[data-screen="' + id + '"]');
+    if (!nxt) return;
+    if (cur === nxt){ showScreenRaw(id); return; }
+    nxt.classList.add('is-active'); nxt.style.opacity = '0';   // both visible during the dissolve
+    if (MO){
+      animate(nxt, { opacity: [0, 1] }, { duration: .7, ease: 'easeInOut' });
+      animate(cur, { opacity: [1, 0] }, { duration: .7, ease: 'easeInOut' });
+    } else { nxt.style.opacity = '1'; }
+    setTimeout(() => {
+      // cancel WAAPI animations before clearing inline styles — WAAPI fill overrides inline opacity
+      if (cur){ cur.getAnimations().forEach(a => a.cancel()); cur.classList.remove('is-active'); cur.style.opacity = ''; }
+      nxt.getAnimations().forEach(a => a.cancel()); nxt.style.opacity = '';
+    }, 720);
+  }
+  function betFlashback(){
+    if (fxBusy) return;
+    fxBusy = true;
+    playSample('lifeflash');
+    sfx.rumble();
+    const st = $('#stage');
+    st.classList.add('rewind');
+    fx.className = 'fx-rewind';
+    const seq = ['f5', 'f4', 'f3', 'f2'];
+    const HOLD = 1000;
+    let i = 0;
+    const jolt = () => { st.classList.remove('jolt'); void st.offsetWidth; st.classList.add('jolt'); };
+    const tick = () => {
+      if (i < seq.length){
+        crossTo(seq[i]); jolt(); i++;
+        setTimeout(tick, HOLD);
+      } else {
+        setTimeout(() => {
+          st.classList.remove('rewind', 'jolt');
+          fx.removeAttribute('class');
+          fxBusy = false;
+          restart();
+        }, 520);
+      }
+    };
+    setTimeout(tick, 650);
+  }
+  function lifeFlashback(){
+    if (fxBusy) return;
+    fxBusy = true;
+    playSample('lifeflash');
+    resetCode(); resetF4(); resetF6(); resetF7();
+    sfx.rumble();
+    const st = $('#stage');
+    st.classList.add('rewind');
+    fx.className = 'fx-rewind';
+    const seq = ['f4', 'f3', 'f2'];           // the long road back, spooled slowly in reverse
+    const HOLD = 1000;                         // each frame lingers ~1s before the next splice
+    let i = 0;
+    const jolt = () => { st.classList.remove('jolt'); void st.offsetWidth; st.classList.add('jolt'); };
+    const tick = () => {
+      if (i < seq.length){
+        crossTo(seq[i]); jolt(); i++;
+        setTimeout(tick, HOLD);
+      } else {
+        setTimeout(() => {
+          st.classList.remove('rewind', 'jolt');
+          fx.removeAttribute('class');
+          go('f2');                            // proper entry: dots reshuffle, video relocks
+          fxBusy = false;
+        }, 520);
+      }
+    };
+    setTimeout(tick, 650);                      // let f5 linger a long beat before it all unravels
+  }
+
+  /* --- smoke-dissolve headers (decorative .smk only) ---
+     each char becomes .sc (smoke layer) wrapping .scf (float layer) so the two effects nest. */
+  function splitSmoke(el){ const t = el.textContent; el.textContent = '';
+    [...t].forEach((ch,i) => {
+      const s = document.createElement('span'); s.className = 'sc'; s.style.setProperty('--i', i);
+      const f = document.createElement('span'); f.className = 'scf'; f.textContent = ch;
+      s.appendChild(f); el.appendChild(s);
+    });
+    el._dissolveSrc = null;
+    el.addEventListener('pointerenter', () => {
+      el.classList.add('smoking');
+      const scr = el.closest('.screen');
+      if (scr && scr.dataset.screen !== 'f0' && !el._dissolveSrc){
+        const src = playSample('hdissolve');
+        el._dissolveSrc = src;
+        if (src) src.onended = () => { el._dissolveSrc = null; };
+      }
+    });
+    el.addEventListener('pointerleave', () => {
+      el.classList.remove('smoking');
+      if (el._dissolveSrc){ try { el._dissolveSrc.stop(); } catch(e){} el._dissolveSrc = null; }
+    }); }
+  $$('.smk').forEach(splitSmoke);
+
+  /* dramatic per-letter float — each glyph drifts on its own phase so headers ripple like
+     heat-haze. Lives on .scf, independent of both the smoke-clear (.sc) and the entrance fade. */
+  $$('.smk .scf').forEach((f, i) => {
+    const inPanel = !!f.closest('#f6-panel');
+    const amp = inPanel ? 3.5 + (i % 2) * 1              // 3.5–4.5px inside panel
+                        : 8 + (i % 4) * 3;              // 8–17px everywhere else
+    const rot = inPanel ? (i % 2 ? -0.8 : 0.8)          // ±0.8deg inside panel
+                        : (i % 2 ? -1 : 1) * (2 + (i % 3));
+    const dur = 2.4 + (i % 5) * 0.3;
+    const delay = (i * 0.09) % 1.4;
+    if (MO){
+      animate(f, { y: [0, -amp, 0], rotate: [0, rot, 0] },
+        { duration: dur, repeat: Infinity, ease: 'easeInOut', delay });
+    } else {
+      f.style.setProperty('--ff', dur + 's'); f.style.setProperty('--amp', -amp + 'px');
+      f.style.setProperty('--rot', rot + 'deg'); f.style.setProperty('--fd', delay + 's');
+      f.classList.add('scf-float');
+    }
+  });
+
+  /* --- typewriter + line reveal --- */
+  function typeIn(el, sp, done){ sp = sp || 22; const txt = el.dataset.tw != null ? el.dataset.tw : (el.dataset.tw = el.textContent);
+    el.textContent = ''; let i = 0;
+    (function step(){ if (i > txt.length){ if (done) done(); return; } el.textContent = txt.slice(0, i); i++; setTimeout(step, sp); })(); }
+  function revealLines(els, stag){ els.forEach(el => el.classList.remove('in'));
+    els.forEach((el,i) => setTimeout(() => el.classList.add('in'), 80 + i*(stag || 220))); }
+
+  /* --- entrance hierarchy ---------------------------------------------------
+     On entering a frame: Fasthand headers (.smk) FADE IN first, ordered biggest→smallest;
+     only once they've all arrived do the body paragraphs (.tw) start their typewriter,
+     also biggest→smallest. Excludes the long f4 essay scroll. Motion handles the fades. */
+  const _twTimers = [];
+  function revealFrameText(frameEl){
+    if (!frameEl) return;
+    _twTimers.forEach(clearTimeout); _twTimers.length = 0;
+    const area = el => { const r = el.getBoundingClientRect(); return r.width * r.height; };
+    const headers = [...frameEl.querySelectorAll('.smk')].sort((a,b) => area(b) - area(a));
+    const bodies  = [...frameEl.querySelectorAll('.tw')].sort((a,b) => area(b) - area(a));
+    let d = 0.05;
+    headers.forEach(h => {
+      h.style.opacity = '0';
+      h.style.transform = 'translateY(14px)';
+      if (MO){
+        const yDist = frameEl.dataset.screen === 'f6' ? 5 : 14;
+        animate(h, { opacity:[0,1], y:[yDist,0] }, { duration:.75, delay:d, ease:[.16,1,.3,1] });
+        // pin values after animation — WAAPI doesn't always commit on hidden→visible elements
+        _twTimers.push(setTimeout(() => {
+          h.getAnimations().forEach(a => a.cancel());
+          h.style.opacity = '1'; h.style.transform = '';
+        }, (d + 0.82) * 1000));
+      } else {
+        h.style.transition = 'opacity .75s ease, transform .75s ease';
+        _twTimers.push(setTimeout(() => { h.style.opacity = '1'; h.style.transform = ''; }, d * 1000));
+      }
+      d += 0.34;
+    });
+    let td = d + 0.15;                            // body text only after ALL headers have faded in
+    bodies.forEach(b => {
+      b.style.opacity = '0';
+      _twTimers.push(setTimeout(() => { b.style.opacity = '1'; typeIn(b, 16); }, td * 1000));
+      td += 0.3;
+    });
+  }
+
+  /* f6 panel inner text entrance — the data column (column labels + ship stats + desc)
+     don't have .smk/.tw so revealFrameText skips them. Stagger-animate them separately
+     after a brief delay so they arrive once the main header has settled. */
+  function revealF6Panel(){
+    const panel = $('#f6-panel'); if (!panel) return;
+    // column header labels (static) + data value spans (dynamic) + ship desc
+    const els = [...panel.querySelectorAll('.f-fast, .f-type')];
+    els.forEach(el => { el.style.opacity = '0'; el.style.transform = 'translateY(10px)'; });
+    const BASE = 0.55; // start after "Explore Your Future Ships" header lands (~0.45s)
+    els.forEach((el, i) => {
+      const delay = BASE + i * 0.08;
+      if (MO){
+        animate(el, { opacity:[0,1], y:[10,0] }, { duration:.6, delay, ease:[.16,1,.3,1] });
+        _twTimers.push(setTimeout(() => {
+          el.getAnimations().forEach(a => a.cancel());
+          el.style.opacity = '1'; el.style.transform = '';
+        }, (delay + 0.65) * 1000));
+      } else {
+        _twTimers.push(setTimeout(() => { el.style.opacity = '1'; el.style.transform = ''; }, delay * 1000));
+      }
+    });
+  }
+
+  /* f7 finale: each line slides in, and the body lines ink themselves out with a blinking
+     caret so the reveal earns the same patience the whole journey built. */
+  function revealF7Lines(){
+    const lines = $$('.f7-line');
+    lines.forEach(el => { el.classList.remove('in'); el.classList.remove('typing'); });
+    // pre-clear the body lines so they don't flash full text before they type
+    $$('.f7-tw').forEach(el => { if (el.dataset.tw == null) el.dataset.tw = el.textContent; el.textContent = ''; });
+    lines.forEach((el, i) => {
+      setTimeout(() => {
+        el.classList.add('in');                          // header smoke-reveals; body lines type
+        if (el.classList.contains('f7-tw'))
+          setTimeout(() => { el.classList.add('typing'); typeIn(el, 17, () => el.classList.remove('typing')); }, 160);
+      }, 120 + i * 360);                                 // 360ms apart so the cascade reads, not races
+    });
+  }
+
+  /* --- f4 ship wake + interpolated trail crumbs --- */
+  function spawnWake(fromPos){ const host = $('[data-screen=f4]'); if (!host) return;
+    const x0 = fromPos ? fromPos[0] : shipPos[0], y0 = fromPos ? fromPos[1] : shipPos[1];
+    const x1 = shipPos[0], y1 = shipPos[1];
+    const STEPS = 5, TRAVEL = 880;
+    for (let i = 0; i <= STEPS; i++){
+      const t = i / STEPS, delay = t * TRAVEL;
+      setTimeout(() => {
+        const px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t;
+        const c = document.createElement('div'); c.className = 'trail-crumb';
+        c.style.left = px + 'px'; c.style.top = py + 'px'; host.appendChild(c);
+        c.addEventListener('animationend', () => c.remove());
+        if (i === 0 || i === STEPS){
+          const w = document.createElement('div'); w.className = 'wake';
+          w.style.left = px + 'px'; w.style.top = py + 'px'; host.appendChild(w);
+          setTimeout(() => w.remove(), 820);
+        }
+      }, delay);
+    }
+  }
+
+  /* --- f2 decoy shockwave --- */
+  function shockAt(x, y){ const host = $('[data-screen=f2]'); if (!host) return;
+    const s = document.createElement('div'); s.className = 'shock';
+    s.style.left = (x || 864) + 'px'; s.style.top = (y || 558) + 'px'; host.appendChild(s);
+    setTimeout(() => s.remove(), 600); }
+
+  /* --- f4 location text input --- */
+  const loc = $('#loc-input');
+  const LOC_OK = 'Log Pose Pirate Tavern, Yonaguni Island Harbor , Japan.';
+  const norml = s => s.toLowerCase().replace(/[^a-z]/g, '');
+  if (loc) loc.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault();
+    if (norml(loc.value) === norml(LOC_OK)){ sfx.good(); next(); }
+    else { sfx.bad(); loc.classList.remove('bad'); void loc.offsetWidth; loc.classList.add('bad'); } });
+  if (loc) loc.addEventListener('input', () => {
+    const typed = norml(loc.value);
+    $$('.rword.show').forEach(w => {
+      const word = norml(w.dataset.word);
+      w.classList.toggle('typed', typed.includes(word));
+    });
+  });
+
+  /* --- f6 purchase gate -> the bet --- */
+  let f6Armed = false;
+  const f6buy = $('#f6-buy'), f6panel = $('#f6-panel'), f6intro = $('#f6-intro'), betHost = $('#f6-bet');
+  const f6tip = $('#f6-tip');
+  if (f6buy && f6tip){
+    f6buy.addEventListener('mouseenter', () => { f6tip.style.display = 'block'; });
+    f6buy.addEventListener('mouseleave', () => { f6tip.style.display = 'none'; });
+    f6buy.addEventListener('mousemove', e => {
+      f6tip.style.left = (e.clientX + 14) + 'px';
+      f6tip.style.top  = (e.clientY - f6tip.offsetHeight - 14) + 'px';
+    });
+  }
+  let _betMoveHandler = null;
+  function resetF6(){ f6Armed = false; if (betHost) betHost.innerHTML = '';
+    if (_betMoveHandler){ document.removeEventListener('mousemove', _betMoveHandler); _betMoveHandler = null; }
+    if (rc) rc.classList.remove('bet-glow');
+    if (f6panel){ f6panel.style.opacity = '1'; f6panel.style.pointerEvents = ''; }
+    if (f6intro) f6intro.style.opacity = '1';
+    const f6map = $('#f6-map'); if (f6map){ f6map.style.transition = 'none'; f6map.style.opacity = '1'; f6map.style.pointerEvents = ''; }
+    if (f6buy){ f6buy.style.display = 'flex'; f6buy.style.opacity = '1'; }
+    const toll = $('#bet-toll'); if (toll){ toll.style.transition = 'none'; toll.style.opacity = '0'; }
+    const si = $('#ship-img'); if (si){ si.style.transform = ''; si.style.opacity = '1'; } }
+  function spawnBet(){ if (!betHost) return; betHost.innerHTML = '';
+    const pts = []; let guard = 0;
+    while (pts.length < 2 && guard++ < 400){ const x = 240 + Math.random()*1240, y = 300 + Math.random()*620;
+      if (pts.every(p => Math.hypot(p[0]-x, p[1]-y) > 360)) pts.push([x, y]); }
+    const win = Math.random() < .5 ? 0 : 1;
+    const dotEls = [];
+    pts.forEach((p, i) => { const d = document.createElement('div'); d.className = 'bet-dot';
+      d.style.left = p[0] + 'px'; d.style.top = p[1] + 'px'; d.style.opacity = '0';
+      d.addEventListener('click', ev => { ev.stopPropagation();
+        if (i === win){ sfx.success(); transitionTo('f7'); } else { sfx.bad(); betFlashback(); } });
+      betHost.appendChild(d); dotEls.push({ el: d, x: p[0], y: p[1] }); });
+
+    const lantern = document.createElement('div'); lantern.id = 'bet-lantern';
+    betHost.appendChild(lantern);
+    _betMoveHandler = e => {
+      const rect = betHost.getBoundingClientRect();
+      const scale = rect.width / 1728;
+      const fadeR = 28 * 6 * scale;
+      const pctX = ((e.clientX - rect.left) / rect.width * 100).toFixed(2);
+      const pctY = ((e.clientY - rect.top)  / rect.height * 100).toFixed(2);
+      lantern.style.setProperty('--lx', pctX + '%');
+      lantern.style.setProperty('--ly', pctY + '%');
+      dotEls.forEach(({ el, x, y }) => {
+        const sx = rect.left + x * scale;
+        const sy = rect.top  + y * scale;
+        const dist = Math.hypot(e.clientX - sx, e.clientY - sy);
+        el.style.opacity = Math.max(0, 1 - dist / fadeR).toFixed(3);
+      });
+    };
+    document.addEventListener('mousemove', _betMoveHandler);
+    if (rc) rc.classList.add('bet-glow');
+    requestAnimationFrame(() => { lantern.style.opacity = '1'; }); }
+  function armBet(){ if (f6Armed) return; f6Armed = true; playSample('correct');   // Secure Your Ship confirm
+    const si = $('#ship-img'); if (si){ si.style.transform = 'scale(1.4) translateY(-60px)'; si.style.opacity = '0'; }
+    if (f6buy) f6buy.style.display = 'none';
+    // dissolve everything first, then show toll text, then spawn bet
+    setTimeout(() => {
+      if (f6panel){ f6panel.style.transition = 'opacity .6s'; f6panel.style.opacity = '0'; f6panel.style.pointerEvents = 'none'; }
+      if (f6intro){ f6intro.style.transition = 'opacity .6s'; f6intro.style.opacity = '0'; }
+      const f6map = $('#f6-map'); if (f6map){ f6map.style.transition = 'opacity .6s'; f6map.style.opacity = '0'; f6map.style.pointerEvents = 'none'; }
+    }, 200);
+    const toll = $('#bet-toll');
+    // toll appears after dissolve completes (~900ms), stays 1.2s, then fades out
+    setTimeout(() => {
+      if (toll){ toll.style.transition = 'opacity .6s ease'; toll.style.opacity = '1'; }
+    }, 950);
+    setTimeout(() => { if (toll){ toll.style.opacity = '0'; } }, 2150);
+    setTimeout(spawnBet, 2700); }
+  if (f6buy) f6buy.addEventListener('click', e => { e.stopPropagation(); armBet(); });
+
+  /* --- f7 ambient sparks --- */
+  function makeSparks(){ const h = $('#f7-particles'); if (!h || h.dataset.on) return; h.dataset.on = '1';
+    for (let i = 0; i < 40; i++){ const s = document.createElement('div'); s.className = 'spark';
+      s.style.left = Math.random()*1728 + 'px'; s.style.bottom = (-10 - Math.random()*200) + 'px';
+      s.style.setProperty('--rt', (6 + Math.random()*8) + 's'); s.style.animationDelay = (-Math.random()*10) + 's';
+      h.appendChild(s); } }
+
+  /* --- f7 compass seal: ring draws on, needles settle (Motion) --- */
+  function drawSeal(){ const sl = $('#f7-seal'); if (!sl) return;
+    sl.classList.remove('draw'); void sl.offsetWidth; sl.classList.add('draw');   // CSS strokes the ring on
+    if (MO){ sl.style.opacity = '0'; sl.style.transform = 'scale(.6)';
+      animate(sl, { opacity: [0,1], transform: ['scale(.6)','scale(1)'] }, { duration:.5, ease:[.16,1,.3,1] }); }
+    else { sl.style.opacity = '1'; sl.style.transform = 'scale(1)'; }
+  }
+
+  /* liquid glass air-bubble physics — cursor repulsion + sinusoidal drift */
+  (function initGlass(){
+    const keyEls  = [...$$('#codeKeys .panel.key')];
+    const f6Panel = $('#f6-panel');
+    const targets  = [...keyEls, f6Panel].filter(Boolean);
+    const blobs = [];
+    targets.forEach((el, i) => {
+      const blob = document.createElement('div');
+      blob.className = 'glass-blob';
+      el.prepend(blob);
+      const isF6 = el === f6Panel;
+      blobs.push({ el: blob, parent: el,
+        x: 0, y: 0,
+        vx: (Math.random()-.5)*.4, vy: (Math.random()-.5)*.3,
+        phase: i * 1.62,
+        restore: 0,
+        walled: true,
+        isKey: true,
+        _bubblePlaying: false,
+        driftA:      isF6 ? 0.18  : 0.032,
+        maxV:        isF6 ? 14    : 5.5,
+        wallMargin:  isF6 ? 0.06  : 0.35 });
+    });
+
+    // second smaller blob for f6 ship panel
+    if (f6Panel){
+      const blobSm = document.createElement('div');
+      blobSm.className = 'glass-blob small';
+      f6Panel.prepend(blobSm);
+      blobs.push({ el: blobSm, parent: f6Panel,
+        x: 90, y: -50,
+        vx: (Math.random()-.5)*.4, vy: (Math.random()-.5)*.3,
+        phase: 4.7,
+        restore: 0,
+        walled: true,
+        isKey: true,
+        _bubblePlaying: false,
+        driftA: 0.13,
+        maxV:   10,
+        wallMargin: 0.12 });
+    }
+
+    let mx = -9999, my = -9999;
+    window.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+
+    const REPEL_R = 170;   // screen-px radius where cursor pushes blob
+    const REPEL_F = 2.2;   // push strength
+    const DRIFT_A = 0.032; // sinusoidal micro-acceleration per frame
+    const DAMP    = 0.91;  // water friction (0-1)
+    const RESTORE = 0.022; // soft pull back toward panel center
+    const MAX_V   = 5.5;   // screen-px/frame velocity cap
+
+    (function tick(){
+      const t = performance.now() / 1000;
+      blobs.forEach(s => {
+        // buoyant drift — two independent sine waves (per-blob amplitude)
+        s.vx += Math.sin(t * 0.52 + s.phase)        * s.driftA;
+        s.vy += Math.cos(t * 0.39 + s.phase * 1.31) * s.driftA;
+
+        // cursor repulsion (all in screen px)
+        const pr  = s.parent.getBoundingClientRect();
+        const bsx = pr.left + pr.width  * 0.5 + s.x;
+        const bsy = pr.top  + pr.height * 0.5 + s.y;
+        const dx  = bsx - mx, dy = bsy - my;
+        const d   = Math.sqrt(dx*dx + dy*dy);
+        if (d < REPEL_R && d > 1){
+          const f = Math.pow((REPEL_R - d) / REPEL_R, 1.6) * REPEL_F;
+          s.vx += dx/d * f;
+          s.vy += dy/d * f;
+          if (s.isKey && !s._bubblePlaying){
+            const blobR = s.el.offsetWidth * (pr.width / (s.parent.offsetWidth || 1)) / 2;
+            if (d < blobR){
+              s._bubblePlaying = true;
+              const bsrc = playSample('bubble', 0.75);
+              if (bsrc) bsrc.onended = () => { s._bubblePlaying = false; };
+              else s._bubblePlaying = false;
+            }
+          }
+        }
+
+        if (s.walled){
+          // wall bounce — soft spring at panel edges so blob reaches sides freely
+          const scale = pr.width / (s.parent.offsetWidth || 1);
+          const margin = s.wallMargin !== undefined ? s.wallMargin : 0.35;
+          const bW = s.el.offsetWidth  * scale * margin;
+          const bH = s.el.offsetHeight * scale * margin;
+          const limX = pr.width  * 0.5 - bW;
+          const limY = pr.height * 0.5 - bH;
+          if (s.x >  limX) s.vx -= (s.x - limX)  * 0.14;
+          if (s.x < -limX) s.vx -= (s.x + limX)  * 0.14;
+          if (s.y >  limY) s.vy -= (s.y - limY)   * 0.14;
+          if (s.y < -limY) s.vy -= (s.y + limY)   * 0.14;
+        } else {
+          // soft restore to parent center
+          s.vx -= s.x * s.restore;
+          s.vy -= s.y * s.restore;
+        }
+
+        // damp + cap (per-blob maxV for f6)
+        s.vx *= DAMP; s.vy *= DAMP;
+        const cap = s.maxV !== undefined ? s.maxV : MAX_V;
+        const spd = Math.sqrt(s.vx*s.vx + s.vy*s.vy);
+        if (spd > cap){ s.vx = s.vx/spd*cap; s.vy = s.vy/spd*cap; }
+
+        s.x += s.vx; s.y += s.vy;
+
+        // convert screen-px offset → design-px (account for canvas scale)
+        const scale = pr.width / (s.parent.offsetWidth || 1);
+        s.el.style.transform = `translate(${(s.x/scale).toFixed(1)}px,${(s.y/scale).toFixed(1)}px)`;
+      });
+
+      // cursor-proximity glow on f5 keys
+      keyEls.forEach(key => {
+        const r   = key.getBoundingClientRect();
+        const cx  = r.left + r.width  * 0.5;
+        const cy  = r.top  + r.height * 0.5;
+        const dx  = cx - mx, dy = cy - my;
+        const d   = Math.sqrt(dx*dx + dy*dy);
+        const glow = Math.max(0, 1 - d / 320);
+        key.style.setProperty('--key-glow', glow.toFixed(3));
+      });
+
+      requestAnimationFrame(tick);
+    })();
+  })();
+
+  /* mouse parallax — subtle depth shift on background videos only (never touches #canvas transform) */
+  (function initParallax(){
+    const bleed    = $('#bleed');
+    const scrollbg = $('#scrollbg');
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+    window.addEventListener('mousemove', e => {
+      // normalise mouse to -1…1 from center of viewport
+      tx = ((e.clientX / innerWidth)  - 0.5) * 2;
+      ty = ((e.clientY / innerHeight) - 0.5) * 2;
+    });
+    (function loop(){
+      // lerp — lags behind cursor like camera inertia
+      cx += (tx - cx) * 0.045;
+      cy += (ty - cy) * 0.045;
+      const ox = (cx * 14).toFixed(2); // max ±14px X
+      const oy = (cy *  8).toFixed(2); // max ±8px Y
+      if (bleed)    bleed.style.transform    = `translate(${ox}px,${oy}px)`;
+      if (scrollbg) scrollbg.style.transform = `scale(1.12) translate(${ox}px,${oy}px)`;
+      requestAnimationFrame(loop);
+    })();
+  })();
+
+  /* FOG-LAYER START — spawn drifting storm-cloud blobs, animated on transform+opacity only */
+  (function initFog(){
+    const layer = $('#fog-layer'), drift = $('#fog-drift'); if (!layer || !drift) return;
+    const VW = innerWidth, VH = innerHeight, N = 10;
+    // whole fog mass drifts slowly across the X axis (mask + cursor hole stay fixed on #fog-layer)
+    if (MO) animate(drift, { x: [-70, 70] },
+      { duration: 46, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' });
+    for (let i = 0; i < N; i++){
+      const b = document.createElement('div'); b.className = 'fog-blob';
+      const sz = 560 + Math.random()*440;                 // 560–1000px
+      b.style.width = sz + 'px'; b.style.height = (sz*0.72) + 'px';
+      // bias toward the lower half so the bottom reads densest
+      const baseX = Math.random()*VW - sz*0.4;
+      const baseY = VH*0.35 + Math.random()*VH*0.75 - sz*0.4;
+      b.style.left = baseX + 'px'; b.style.top = baseY + 'px';
+      b.style.filter = 'blur(' + (66 + Math.random()*32).toFixed(0) + 'px)';
+      drift.appendChild(b);
+      const ax = 90 + Math.random()*150, ay = 18 + Math.random()*36;   // wider individual X travel
+      const dirX = Math.random() < .5 ? -1 : 1;
+      if (MO){
+        animate(b, { x: [0, dirX*ax, 0], y: [0, -ay, ay*0.5, 0] },
+          { duration: 22 + Math.random()*20, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut', delay: -Math.random()*20 });
+        animate(b, { opacity: [0.45 + Math.random()*0.2, 0.8 + Math.random()*0.2] },
+          { duration: 9 + Math.random()*8, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut', delay: -Math.random()*10 });
+      } else { b.style.opacity = '0.7'; }
+    }
+  })();
+  /* FOG-LAYER END */
+
+  /* INK-LAYER START — idle tension: 30s of stillness summons creeping black ink.
+     Any movement (or typing) banishes it and rearms the timer. Never on f1. */
+  (function initIdleInk(){
+    const layer = $('#ink-layer'); if (!layer) return;
+    const IDLE_MS = 30000;
+    let timer = null, spawnTimer = null, active = false, drops = [], veil = null;
+    const MAX_DROPS = 20;
+
+    const curFrame = () => { const a = $('.screen.is-active'); return a ? a.dataset.screen : null; };
+    const allowed = () => { const f = curFrame(); return f && f !== 'f0' && f !== 'f1' && !fxBusy; };
+
+    let erasing = false, eraseEl = null, eraseMoveH = null, eraseCheckIv = null;
+    const _sampleC = document.createElement('canvas'); _sampleC.width = 100; _sampleC.height = 100;
+    const _sampleX = _sampleC.getContext('2d');
+
+    function clearEraseMode(instant){
+      clearInterval(eraseCheckIv); eraseCheckIv = null;
+      if (eraseMoveH){ removeEventListener('pointermove', eraseMoveH); eraseMoveH = null; }
+      erasing = false;
+      if (!eraseEl) return;
+      if (instant){ eraseEl.remove(); eraseEl = null; return; }
+      eraseEl.style.transition = 'opacity 1.2s ease';
+      eraseEl.style.opacity = '0';
+      const el = eraseEl; eraseEl = null;
+      setTimeout(() => el.remove(), 1250);
+    }
+    function exitEraseMode(){
+      clearEraseMode(false);
+      clearTimeout(timer); timer = setTimeout(summon, IDLE_MS);
+    }
+    function enterEraseMode(v){
+      erasing = true; active = false; clearInterval(spawnTimer); spawnTimer = null;
+      if (v){ v.style.transition = 'none'; v.style.opacity = '0'; setTimeout(() => v.remove(), 50); }
+      const ec = document.createElement('canvas');
+      ec.width = innerWidth; ec.height = innerHeight;
+      ec.style.cssText = 'position:fixed;inset:0;z-index:97;pointer-events:none;';
+      const ctx = ec.getContext('2d');
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, ec.width, ec.height);
+      document.body.appendChild(ec); eraseEl = ec;
+      const R = 70;
+      eraseMoveH = e => {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath(); ctx.arc(e.clientX, e.clientY, R, 0, Math.PI * 2); ctx.fill();
+      };
+      addEventListener('pointermove', eraseMoveH, { passive: true });
+      eraseCheckIv = setInterval(() => {
+        _sampleX.clearRect(0, 0, 100, 100);
+        _sampleX.drawImage(ec, 0, 0, 100, 100);
+        const d = _sampleX.getImageData(0, 0, 100, 100).data;
+        let clear = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] < 64) clear++;
+        if (clear / 10000 >= 0.5) exitEraseMode();
+      }, 400);
+    }
+
+    function spawnDrop(big){
+      const VW = innerWidth, VH = innerHeight;
+      // keep the splash off dead-center and off the edges so it reads intentional
+      const x = VW * (0.14 + Math.random()*0.72);
+      const y = VH * (0.16 + Math.random()*0.6);
+      const blot = big ? (520 + Math.random()*280) : (300 + Math.random()*200);   // wide random spread of sizes
+      // organic axis stretch — ink follows a slanted channel, never a clean circle
+      const sx = 0.78 + Math.random()*0.5, sy = 0.78 + Math.random()*0.5;
+      const rot = (Math.random()*60 - 30).toFixed(1);
+
+      const drop = document.createElement('div'); drop.className = 'ink-drop';
+      drop.style.left = x + 'px'; drop.style.top = y + 'px';
+      drop.style.setProperty('--blot', blot + 'px');
+      const halo = document.createElement('div'); halo.className = 'ink-halo';
+      const splat = document.createElement('div'); splat.className = 'ink-blot';
+      const drip = document.createElement('div'); drip.className = 'ink-drip';
+      drip.style.setProperty('--drip-w', (big ? 8 : 5) + 'px');
+      drip.style.height = '0px';
+      drop.append(drip, halo, splat); layer.appendChild(drop);
+
+      const dripFall = y;  // streak falls from top of viewport down to the spot
+      drip.style.top = (-dripFall) + 'px';
+
+      const blMax = `translate(-50%,-50%) rotate(${rot}deg) scale(${sx}, ${sy})`;
+      const haMax = `translate(-50%,-50%) scale(${(sx*1.05).toFixed(2)}, ${(sy*1.05).toFixed(2)})`;
+      // CSS transitions, not Motion: they persist their end state natively (this Motion build's
+      // fill:none kept snapping the stain back to scale(0)). The bloom holds once it finishes.
+      const blDur = big ? 8 : 6, haDur = big ? 9 : 7;
+      splat.style.transition = `transform ${blDur}s cubic-bezier(.16,.6,.3,1)`;
+      halo.style.transition  = `transform ${haDur}s cubic-bezier(.16,.6,.3,1), opacity ${haDur}s ease`;
+      drip.style.transition  = `height ${big ? .52 : .42}s cubic-bezier(.6,0,.9,.3), opacity 1.6s ease ${big ? .7 : .6}s`;
+      void splat.offsetWidth;   // force a reflow so the transition has a scale(0) 'from' to grow out of
+      drip.style.height = dripFall + 'px'; drip.style.opacity = '0.32';   // phase 1: the drip plummets in
+      splat.style.transform = blMax;                                       // phase 2: the stain blooms + holds
+      halo.style.transform = haMax; halo.style.opacity = '0.9';
+      return drop;
+    }
+
+    // one more stain joins the spread; once many have landed, a slow veil seals the gaps to full black
+    function addDrop(){
+      if (!allowed() || drops.length >= MAX_DROPS) return;
+      drops.push(spawnDrop(Math.random() < 0.45));
+      if (drops.length >= 15 && !veil){
+        veil = document.createElement('div');
+        veil.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0;transition:opacity 7s ease-in;will-change:opacity;';
+        layer.appendChild(veil);
+        void veil.offsetWidth;   // reflow registers opacity:0 start, then transition rides up to full black
+        veil.style.opacity = '1';
+        // once veil is fully opaque, swap to erase-mode canvas — player must scrub to clear
+        const capturedVeil = veil;
+        const eraseTimer = setTimeout(() => { drops.forEach(d => d.remove()); drops = []; enterEraseMode(capturedVeil); }, 7100);
+        capturedVeil._eraseTimer = eraseTimer;
+      }
+    }
+
+    function summon(){
+      if (active || !allowed()) return;
+      active = true;
+      drops = [spawnDrop(true), spawnDrop(false)];          // first the big + medium pair
+      // then, while the player stays frozen, ink keeps falling every 2–3s until the screen is swallowed
+      spawnTimer = setInterval(() => {
+        if (!allowed()) return;
+        const n = 1 + (Math.random() < 0.5 ? 1 : 0);
+        for (let i = 0; i < n; i++) addDrop();
+        if (drops.length >= MAX_DROPS){ clearInterval(spawnTimer); spawnTimer = null; }
+      }, 2200 + Math.random()*800);
+    }
+
+    function banish(){
+      if (erasing){ clearEraseMode(true); return; }
+      if (!active) return;
+      active = false;
+      clearInterval(spawnTimer); spawnTimer = null;
+      const dying = drops; drops = [];
+      const v = veil; veil = null;
+      if (v && v._eraseTimer){ clearTimeout(v._eraseTimer); v._eraseTimer = null; }
+      dying.forEach(d => {
+        d.style.transition = 'opacity .5s cubic-bezier(.23,1,.32,1)';
+        d.style.opacity = '0';
+        setTimeout(() => d.remove(), 520);
+      });
+      if (v){
+        v.style.transition = 'opacity .5s cubic-bezier(.23,1,.32,1)';
+        v.style.opacity = '0';
+        setTimeout(() => v.remove(), 520);
+      }
+    }
+
+    function poke(){
+      if (erasing) return;
+      banish();
+      clearTimeout(timer);
+      timer = setTimeout(summon, IDLE_MS);
+    }
+    // any of these count as the player being alive
+    ['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(ev =>
+      addEventListener(ev, poke, { passive:true }));
+    poke();  // arm on load
+  })();
+  /* INK-LAYER END */
+
+  const _devGoto = new URLSearchParams(location.search).get('goto');
+  go(_devGoto && CONFIG.flow.includes(_devGoto) ? _devGoto : CONFIG.flow[0]);
+})();
+</script>
+</body>
+</html>

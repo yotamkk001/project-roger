@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Large files that exceed GitHub limits / are unused by the site
+**/0. website usage Screenshot/
+**/*.gif
+**/*.orig.*
+**/*.original.*
+
+# Local tooling
+.claude/
+localhost link/

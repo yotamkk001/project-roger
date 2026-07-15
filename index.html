@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Project Roger</title>
+
+<!--
+  PROJECT ROGER — faithful rebuild of the Figma "Prototype" page.
+  7 frames on a fixed 1728x1117 canvas, scaled to the window. All positions,
+  colors, fonts, component variants and assets pulled from the Figma file
+  (key LKJWxISxKJp5tV9XwEc2EC) and the user's reorganized Assets/ folder.
+    f1 Screen/Start Video (5:75) + Form/Container (8:44)
+    f2 Screen/Video Background (99:1329) + Anim/Grid/Dot 1-8
+    f3 Screen/MacBook dot-game (176:1044) — map.gif + path + markers + legend
+    f4 Mark Words (190:1564)
+    f5 Code / Game/Word Highlight (377:1003)
+    f6 Ship (254:1223) — Ship/Frame 5 variants (Barrel..Galleons)
+    f7 Final Page (254:1225)
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fasthand&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --lights:#f7f2eb; --ink-darks:#070d1e; --red:#920000;
+    --panel:rgba(53,74,98,0.8); --panel-border:rgba(247,242,235,0.2);
+  }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; overflow:hidden; background:#000; }
+
+  .f-fast   { font-family:'Fasthand', cursive; }
+  .f-type   { font-family:'American Typewriter','Rockwell',Georgia,serif; }
+  .f-accord { font-family:'Accord Alternate', system-ui, sans-serif; font-weight:300; }
+
+  #stage  { position:fixed; inset:0; display:grid; place-items:center; background:#000; }
+  #canvas { position:relative; width:1728px; height:1117px; transform-origin:center; overflow:hidden; }
+
+  .screen { position:absolute; inset:0; display:none; }
+  .screen.is-active { display:block; }
+  .abs { position:absolute; }
+
+  .btn-enter {
+    border:2px solid var(--lights); border-radius:17px; color:var(--lights);
+    background:transparent; font-size:32px; text-align:center; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .2s ease,color .2s ease;
+  }
+  .btn-enter.ready:hover { background:var(--lights); color:var(--ink-darks); }
+
+  /* hide every WebKit media control (incl. the big start-playback triangle) on videos */
+  video::-webkit-media-controls-start-playback-button,
+  video::-webkit-media-controls-overlay-play-button,
+  video::-webkit-media-controls-play-button,
+  video::-webkit-media-controls-panel,
+  video::-webkit-media-controls-container,
+  video::-webkit-media-controls {
+    display:none !important; -webkit-appearance:none !important;
+    opacity:0 !important; pointer-events:none !important;
+  }
+
+  video, .bgfill img { object-fit:cover; }
+  .bgfill, .bgfill img, .bgfill video { width:100%; height:100%; }
+
+  .panel { background:var(--panel); border:2px solid var(--panel-border); border-radius:25px; }
+  .key { cursor:pointer; user-select:none; transition:filter .15s ease; }
+  .key:hover { filter:brightness(1.25); }
+
+  .field { cursor:pointer; }
+  .field .val { transition:color .15s ease; }
+
+  /* frame 2 dots (Anim/Grid/Dot) — single Dot/dot.png, appear & disappear */
+  .gdot { width:100px; height:100px; cursor:pointer; opacity:0; }
+  .gdot img { width:100%; height:100%; display:block; }
+  @keyframes sonarPing {
+    0%       { opacity:0; transform:scale(0.45); }
+    14%,36%  { opacity:1; transform:scale(1);    }
+    52%,100% { opacity:0; transform:scale(0.45); }
+  }
+  #f2-dots.run .gdot { animation:sonarPing 6s ease-in-out infinite; animation-delay:var(--d,0s); }
+
+  /* frame 4 — UI/Pip word highlights: 0 opacity -> hover state on hover -> click locks
+     to Default (lit), which also reveals the matching word in the right-side list. */
+  .mark { background:rgba(255,217,0,0); border-radius:4px; cursor:pointer;
+          box-decoration-break:clone; -webkit-box-decoration-break:clone;
+          transition:background 200ms linear; }
+  .mark:hover         { background:rgba(255,217,0,0.6); }
+  .mark.locked        { background:rgba(255,217,0,0.4); }
+  .mark.locked:hover  { background:rgba(255,217,0,0.6); }
+  /* right-side answer list — each hidden until its word is locked on the left */
+  .rword { visibility:hidden; }
+  .rword.show { visibility:visible; }
+
+  /* frame 4 landmark dots (283:968) — single Dot/dot.png */
+  .dot4 { width:76px; height:76px; }
+  .dot4 img { width:100%; height:100%; display:block; }
+  @keyframes pulse { 0%,100% { opacity:.1; } 50% { opacity:.5; } }
+  #f4-targets .dot4 { animation:pulse 1.7s ease-in-out infinite; }
+  #f4-targets .dot4.lit { animation:none; opacity:1; }   /* anchor the ship is parked on */
+
+  /* frame 3 markers */
+  .mk { position:absolute; pointer-events:none; }
+  .mk img { width:100%; height:100%; display:block; }
+  @keyframes youGlow { 0%,100%{ filter:drop-shadow(0 0 4px #fff);} 50%{ filter:drop-shadow(0 0 10px #fff);} }
+
+  /* Map/World (283:908): alternate (clipped, shifted +33.33%) -> default on hover, ease-out 300ms */
+  .mapworld { overflow:hidden; }
+  .mapworld .mw-inner { position:absolute; inset:0; overflow:hidden; transform:translateX(33.33%); transition:transform .3s ease-out; }
+  .mapworld:hover .mw-inner { transform:translateX(0); }
+  .mapworld img { position:absolute; height:180.45%; left:-9.16%; top:-39.87%; width:118.89%; max-width:none; }
+
+  .wave { cursor:pointer; background:transparent; border:0; padding:0; }
+  .wave:hover { filter:brightness(1.4); }
+
+  /* word7->word8->word9 dissolve (ease-in 300ms) */
+  .dissolve { transition:opacity .3s ease-in; }
+</style>
+</head>
+
+<body>
+<div id="stage">
+  <div id="canvas">
+
+    <!-- shared scroll-video backdrop: replaces the #920000 fill on f3–f7. One continuous
+         timeline; each frame plays its leg forward and holds, ending on the last frame at f7. -->
+    <video class="abs bgfill" id="scrollbg" style="left:0;top:0;display:none;z-index:0;background:#000;" muted playsinline preload="auto">
+      <source src="Assets/1.Video/scroll%20video.MP4" type="video/mp4" />
+    </video>
+
+    <!-- ===== 1 — Screen/Start Video (5:75) + Form/Container (8:44) ====== -->
+    <section class="screen is-active" data-screen="f1" style="background:#000;">
+      <video class="abs bgfill" id="f1-video" style="left:0;top:0;background:#000;" autoplay muted loop playsinline>
+        <source src="Assets/1.Video/Source%3AVideo/Video%3AClip.mp4" type="video/mp4" />
+      </video>
+
+      <!-- Form/Container (8:44) at 668,470 1005x588. Flow: only Enter shows;
+           click Enter -> fields appear; click each to fill; Enter again proceeds. -->
+      <div class="abs" style="left:668px;top:470px;width:1005px;height:588px;color:var(--lights);">
+        <!-- Button/Submit (8:29) -> Enter, horizontally centered on canvas (693+343/2=864) -->
+        <button class="btn-enter f-type abs" id="f1-enter" style="left:25px;top:50px;width:343px;height:77px;">Play</button>
+        <!-- Form/Fields (5:53): bottom-right of Form/Container (inset 58.11% left / 84.86% top
+             = abs 1252,969); hidden until Enter clicked, then click each to fill -->
+        <div class="abs" id="f1-fields" style="left:584px;top:439px;width:421px;font-size:32px;display:none;">
+          <div class="field f-type" id="fld-user" style="display:flex;gap:18px;align-items:center;margin-bottom:17px;">
+            <span style="width:176px;">Username :</span><span class="val f-fast" style="width:227px;">X _____________</span>
+          </div>
+          <div class="field f-type" id="fld-pass" style="display:flex;gap:18px;align-items:center;">
+            <span style="width:176px;">Password :</span><span class="val f-fast" style="width:194px;">X _____________</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 2 — Screen/Video Background (99:1329) ===================== -->
+    <section class="screen" data-screen="f2" style="background:#000;">
+      <!-- Game/Video BG (102:780) -->
+      <video class="abs bgfill" id="f2-video" style="left:0;top:0;border-radius:25px;" loop playsinline>
+        <source src="Assets/1.Video/Source%3AVideo/thalsophobia.mp4" type="video/mp4" />
+      </video>
+
+      <!-- Game/Container (254:1271) at 146,129 986x839 -->
+      <div class="abs" style="left:146px;top:129px;width:986px;height:839px;backdrop-filter:blur(20.65px);">
+        <div class="abs" style="inset:0;background:rgba(20,22,24,0.8);border:3px solid rgba(247,242,235,0.2);border-radius:28px;"></div>
+        <!-- Game/Play Area (254:1272) at 38,24 909x767 — Anim/Grid/Dot 1-8 -->
+        <div class="abs" id="f2-dots" style="left:38px;top:24px;width:909px;height:767px;overflow:hidden;">
+          <div class="gdot abs" style="left:608px;top:441px;--d:0s;"   data-dot="0"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:227px;top:457px;--d:.7s;"  data-dot="1"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:225px;top:254px;--d:1.4s;" data-dot="2"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:810px;top:450px;--d:2.1s;" data-dot="3"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:430px;top:47px;--d:2.8s;"  data-dot="4"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:49px;top:244px;--d:3.5s;"  data-dot="5"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:615px;top:659px;--d:4.2s;" data-dot="6"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+          <div class="gdot abs" style="left:423px;top:655px;--d:4.9s;" data-dot="7"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>
+        </div>
+      </div>
+
+      <!-- Source/Overlays (37:79): dot opens an overlay. 1 True Path + 7 Decoys.
+           Decoy -> click returns straight to frame 2. True Path -> 2 parts -> frame 3. -->
+      <div class="abs" id="f2-overlay" style="inset:0;display:none;align-items:center;justify-content:center;background:rgba(16,18,19,0.85);backdrop-filter:blur(10px);z-index:50;cursor:pointer;">
+        <img id="f2-overlay-img" alt="" style="max-width:78%;max-height:90%;" />
+      </div>
+
+      <!-- UI/Header (391:1469) -->
+      <div class="abs" style="left:1337px;top:838px;width:253px;color:#fff;">
+        <div class="f-fast" style="font-size:48px;line-height:normal;">The First Clue</div>
+        <div class="f-type" style="font-size:24px;line-height:normal;width:256px;margin-top:13px;">If setting sail is your dream, Find the clues.</div>
+      </div>
+      <div class="abs f-fast" style="left:146px;top:978px;width:986px;font-size:40px;color:rgba(156,152,152,0.1);">
+        <span class="abs" style="left:0;">31.12</span><span class="abs" style="left:941px;">53</span>
+      </div>
+    </section>
+
+    <!-- ===== 3 — Screen/MacBook dot-game (176:1044). State layers cross-dissolve:
+         dot-game (gif unroll) -> dot-game2 -> dot-game3 -> [fold click] world-map -> fold. -->
+    <section class="screen" data-screen="f3" id="f3" style="background:transparent;cursor:pointer;overflow:hidden;">
+      <!-- dot-game: the map.gif unrolling (838x792 cover-cropped, on red) -->
+      <div class="f3-state abs" id="f3-gif-wrap" style="inset:0;opacity:1;">
+        <div class="abs" style="left:463px;top:160px;width:838px;height:792px;overflow:hidden;">
+          <img id="f3-gif" src="Assets/2.images/Screen%3AMacBook/map.gif" alt="" style="position:absolute;height:100.01%;left:-35.98%;top:-0.01%;width:167.99%;max-width:none;" />
+        </div>
+      </div>
+      <img class="f3-state abs dissolve" id="f3-game2" src="Assets/2.images/Screen%3AMacBook/Screen/dot-game2.png" alt="" style="inset:0;width:1728px;height:1117px;object-fit:cover;opacity:0;" />
+      <img class="f3-state abs dissolve" id="f3-game3" src="Assets/2.images/Screen%3AMacBook/Screen/dot-game3.png" alt="" style="inset:0;width:1728px;height:1117px;object-fit:cover;opacity:0;" />
+      <img class="f3-state abs dissolve" id="f3-worldmap" src="Assets/2.images/Screen%3AMacBook/Screen/world-map.png" alt="" style="inset:0;width:1728px;height:1117px;object-fit:cover;opacity:0;" />
+      <img class="f3-state abs dissolve" id="f3-fold" src="Assets/2.images/Screen%3AMacBook/Screen/fold.png" alt="" style="inset:0;width:1728px;height:1117px;object-fit:cover;opacity:0;" />
+    </section>
+
+    <!-- ===== 4 — Mark Words (190:1564) ================================ -->
+    <section class="screen" data-screen="f4" style="background:transparent;">
+      <div class="mapworld abs" style="left:1634px;top:93px;width:120px;height:112px;"><div class="mw-inner"><img src="Assets/2.images/worldmap.png" alt="" /></div></div>
+      <div class="abs" id="f4-scroll" style="left:91px;top:119px;width:909px;height:532px;overflow-y:auto;overflow-x:hidden;">
+        <div class="abs" style="left:0;top:0;width:909px;color:var(--lights);">
+          <p class="f-fast" style="font-size:64px;line-height:normal;margin:0;">A New Era Is Calling.</p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">
+            <br />For your entire life, the world has been divided into those who rule and those who obey. You wake up, you work the docks, you hammer the steel, you pay your taxes, and you watch the Marines patrol the horizon.<br />
+            Then, Gol D. Roger spoke.<br />
+            With his final breath, the <span class="mark">Pirate</span> King didn't pass his crown to a prince. He threw it to the world. He declared that his legendary treasure, the One Piece, is out there waiting. He didn't leave it for the rich or the powerful. He left it for anyone brave enough to find it.
+          </p>
+          <p class="f-fast" style="font-size:64px;line-height:normal;margin:0;"><br />The Sea Is The Great Equalizer</p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">
+            <br />You don't need a noble bloodline or a mountain of gold to enter this race. The ocean does not care what you did yesterday. It only cares how well you can hold the helm today. This is the greatest scramble in human history, and the only ticket required is ambition.
+          </p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">
+            <br />But the Grand Line won't wait for you. The <span class="mark">Harbor</span>s are already emptying out. Whispers are spreading of cryptic coordinates hidden deep within the submerged ruins of <span class="mark">Yonaguni</span>, waiting for a crew bold enough to dive. Every <span class="mark">Island</span> you pass is a potential stronghold, a place to gather vital intelligence or fall behind in the wake of your rivals. Competitors are arming themselves with everything from heavy galleon cannons to master-crafted steel from <span class="mark">Japan</span>, and upstart captains have already stamped their charters and are making massive headway across the starting seas.
+          </p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;"><br />Every second you spend hesitating on dry land is a second they spend gaining ground.</p>
+          <p class="f-fast" style="font-size:64px;line-height:normal;margin:0;"><br />How To Enter The Race</p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;"><br />The path to the treasure is steeped in mystery, but stepping off the dock is simple. To stake your claim in this new era, you only need to do three things:<br /><br /></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">Declare Your Name: Leave your old life behind. Step up to the <span class="mark">Tavern</span> desk, and register your new identity as a Captain.<br /><br /></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">Hoist Your Colors: A crew needs a symbol. Paint the Jolly Roger that will tell the world exactly who they are dealing with when you appear on the horizon.<br /><br /></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">Trust the Needle: The maps of the old world are useless now. You will be given a <span class="mark">Log Pose</span>. Follow its pull, decipher the scattered clues, and outpace the Marine blockades.<br /><br /></p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">The world has been turned upside down. The greatest treasure in history is entirely up for grabs.<br />Are you going to spend the rest of your life watching the horizon, or are you ready to set sail?</p>
+        </div>
+      </div>
+
+      <div class="abs f-fast" style="left:1187px;top:223px;width:398px;font-size:50px;color:#fff;line-height:normal;">Decipher Mission</div>
+      <p class="abs f-type" style="left:1189px;top:314px;width:388px;font-size:26px;color:#fff;line-height:normal;margin:0;">Uncover the marked words in the full text in order decipher a designated location for takeoff, type it in order to further advance.</p>
+      <div class="abs f-accord" style="left:1189px;top:503px;width:241px;font-size:24px;color:var(--lights);line-height:37px;">
+        <div class="rword" data-word="pirate">Pirate</div><div class="rword" data-word="harbor">Harbor</div><div class="rword" data-word="yonaguni">Yonaguni</div><div class="rword" data-word="island">Island</div><div class="rword" data-word="japan">Japan</div><div class="rword" data-word="tavern">Tavern</div><div class="rword" data-word="log pose">Log Pose</div>
+      </div>
+      <!-- ship rides the invisible track; centered on its left/top, moves anchor->anchor -->
+      <div class="abs" id="f4-ship" style="left:-30px;top:985px;width:212px;height:119px;transform:translate(-50%,-50%) rotate(-16.4deg);transition:left .9s ease-in-out,top .9s ease-in-out,transform .9s ease-in-out,opacity 1s ease;pointer-events:none;z-index:5;">
+        <img src="Assets/2.images/Ship%3AFrame/ship.png" alt="" style="width:100%;height:100%;object-fit:contain;display:block;" />
+      </div>
+      <div class="abs" id="f4-targets" style="left:147px;top:672px;width:835px;height:360px;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(2,1fr);column-gap:46px;row-gap:50px;padding:67px 0;place-items:center;"></div>
+      <button class="abs f-type" data-action="next" style="left:1192px;top:873px;width:385px;height:90px;border:1.5px solid #f7f3eb;border-radius:17px;font-size:32px;color:rgba(255,255,255,0.5);cursor:pointer;z-index:10;background:linear-gradient(90deg,rgba(247,243,235,0.12),rgba(247,243,235,0.12)),linear-gradient(90deg,#2a3139,#2a3139);">Location</button>
+    </section>
+
+    <!-- ===== 5 — Code (377:1003) Game/Word Highlight ================== -->
+    <section class="screen" data-screen="f5" style="background:transparent;">
+      <div class="mapworld abs" style="left:1634px;top:93px;width:120px;height:112px;"><div class="mw-inner"><img src="Assets/2.images/worldmap.png" alt="" /></div></div>
+      <div class="abs f-fast" style="left:149px;top:120px;width:218px;font-size:50px;color:#fff;line-height:normal;">Code Word .</div>
+      <div class="abs f-type" style="left:380px;top:149px;font-size:16px;color:#fff;">1</div>
+      <p class="abs f-type" style="left:151px;top:240px;width:240px;font-size:26px;color:#fff;line-height:normal;margin:0;">Discover the code needed at the tavern in order to officially set sail to romance dawn.</p>
+      <div id="codeSlots">
+        <div class="abs f-type" id="codeDigits"></div>
+      </div>
+      <div id="codeKeys">
+        <div class="panel key abs f-type" data-key="0" style="left:149px;top:642px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">0</div>
+        <div class="panel key abs f-type" data-key="1" style="left:444px;top:642px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">1</div>
+        <div class="panel key abs f-type" data-key="2" style="left:739px;top:642px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">2</div>
+        <div class="panel key abs f-type" data-key="3" style="left:149px;top:839px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">3</div>
+        <div class="panel key abs f-type" data-key="4" style="left:444px;top:839px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">4</div>
+        <div class="panel key abs f-type" data-key="5" style="left:739px;top:839px;width:243px;height:150px;color:var(--lights);font-size:26px;display:flex;align-items:center;justify-content:center;">5</div>
+      </div>
+
+      <!-- word9 Continue button (391:1461) at 740,617 243x87 — appears only after the
+           correct code (311253 = NEEDLE) and the word7->8->9 dissolve. Only path to f6. -->
+      <button class="panel abs f-type dissolve" id="code-continue" data-action="next" style="left:740px;top:617px;width:243px;height:87px;border-radius:12px;color:var(--lights);font-size:26px;display:none;align-items:center;justify-content:center;cursor:pointer;opacity:0;">Continue</button>
+    </section>
+
+    <!-- ===== 6 — Ship (254:1223) — Ship/Frame 5 variants ============= -->
+    <section class="screen" data-screen="f6" style="background:transparent;cursor:pointer;" data-action="next">
+      <div class="mapworld abs" style="left:1634px;top:93px;width:120px;height:112px;"><div class="mw-inner"><img src="Assets/2.images/worldmap.png" alt="" /></div></div>
+      <div class="abs" style="left:149px;top:108px;width:680px;height:313px;overflow:hidden;color:var(--lights);">
+        <p class="f-fast" style="font-size:68px;line-height:normal;margin:0;">Explore Future Your Ships</p>
+        <p class="f-type" style="font-size:32px;line-height:normal;margin:0;"><br />Choose your most loyal partner - the ship that will carry you and your crew throughout this crazy journey, notice that this is a crucial part that can make or break your entire search for the one piece.</p>
+      </div>
+
+      <!-- Ship/Frame (429:2138) at 92,518 1548x495 -->
+      <div class="panel abs" style="left:92px;top:518px;width:1548px;height:495px;">
+        <!-- Ship/Deck (429:2084) at -2,18 687x451 -->
+        <div class="abs" style="left:-2px;top:18px;width:687px;height:451px;border-radius:25px;overflow:hidden;">
+          <img id="ship-img" src="Assets/2.images/Ship%3AFrame/Barrel.png" alt="" class="abs" style="left:280px;top:160px;width:125px;height:125px;object-fit:contain;" />
+          <button class="wave abs" id="ship-prev" style="left:136px;top:207.75px;width:17px;height:28px;">
+            <svg style="width:17px;height:28px;transform:scaleX(-1);" viewBox="0 0 18.85 31" fill="none"><path d="M1.5 1.5L16.64 14.19C17.6 15 17.59 16.49 16.61 17.28L1.5 29.5" stroke="#F7F2EB" stroke-width="3" stroke-linecap="round"/></svg>
+          </button>
+          <button class="wave abs" id="ship-next" style="left:542px;top:207.75px;width:17px;height:28px;">
+            <svg style="width:17px;height:28px;" viewBox="0 0 18.85 31" fill="none"><path d="M1.5 1.5L16.64 14.19C17.6 15 17.59 16.49 16.61 17.28L1.5 29.5" stroke="#F7F2EB" stroke-width="3" stroke-linecap="round"/></svg>
+          </button>
+          <div class="abs" id="ship-pips" style="left:297px;top:377px;display:flex;gap:5px;align-items:center;"></div>
+        </div>
+        <!-- Ship/Ocean (429:2094) data column at 861,39 w621 -->
+        <div class="abs" style="left:861px;top:39px;width:621px;color:#fff;">
+          <div style="display:grid;grid-template-columns:120px 150px 150px auto;align-items:center;">
+            <span class="f-fast" style="font-size:26px;text-align:center;">Ship Type</span>
+            <span class="f-fast" style="font-size:26px;text-align:center;">Price</span>
+            <span class="f-fast" style="font-size:26px;text-align:center;">people fitting</span>
+            <span class="f-fast" style="font-size:26px;text-align:center;">Strengh</span>
+          </div>
+          <div style="display:grid;grid-template-columns:120px 150px 150px auto;align-items:center;margin-top:13px;">
+            <span class="f-type" id="ship-name" style="font-size:26px;text-align:center;">Barrel</span>
+            <span class="f-type" style="font-size:26px;text-align:center;display:inline-flex;gap:6px;align-items:center;justify-content:center;"><span id="ship-price">100</span>
+              <svg style="width:14px;height:21px;" viewBox="0 0 17 26" fill="none"><path d="M8.156 23.777c1.289-.508 1.527-2.92 1.659-4.167l-.578-.05-3.435-.372c-.756 1.201-2.382 1.541-3.746 1.297-.642-.144-1.18-.473-1.549-.999C.188 19.033.002 18.505 0 17.95c-.002-.363.16-.695.381-.971.324-.406.808-.58 1.33-.557.347.015.681.038 1.001.151.448.158.699.518.729.974.018.275-.05.563-.315.717-.126.073-.411-.006-.561.187-.08.103-.101.242-.072.372.069.31.334.525.646.608.555.148.829-.18 1.139-.571.217-.275.368-.579.476-.916.186-.577.301-1.151.37-1.76.147-1.308.198-2.607.118-3.922-.059-.957-.233-1.874-.56-2.771-.431-1.183-1.233-2.377-2.413-2.927-.239-.111-.499-.203-.76-.205-.318-.002-.538-.186-.566-.494-.012-.135.05-.262.216-.277.509-.046 1.011-.004 1.51.13l2.266.608c.759.203 1.65.488 2.395.448-.597-1.118-1.32-2.378-1.297-3.625.017-.917.463-1.775 1.165-2.376C8.57.25 9.34.005 10.151 0c.559-.005 1.081.075 1.587.3.961.426 1.628 1.298 1.745 2.318.04 1.085-.711 2.038-1.787 2.319-.673.15-1.334-.079-1.785-.591l.833 2.346c.703.085 1.391.09 2.094.092.641.002 1.245.106 1.821.358 1.266.553 2.103 2.008 1.525 3.257-.17.368-.495.588-.823.81-.121.082.002.319.118.375 1.125.544 1.852 1.531 2.13 2.715.153.657.191 1.319.102 1.99-.316 2.355-2.59 3.337-4.842 3.411l.008 1.34c.003.594-.065 1.163-.191 1.739-.353 1.53-1.305 2.744-2.929 3.091-.874.187-1.778.175-2.642-.057-.991-.265-1.905-.872-2.385-1.755-.205-.377-.289-.773-.237-1.2.178-1.469 1.164-2.811 2.793-2.707.318.02.624.069.896.214.334.179.508.49.479.853-.027.34-.193.64-.509.807l-.476.197c-.461.153-.772.599-.644 1.076.163.608 1.172.759 1.884.479Z" fill="#F7F2EB"/></svg>
+            </span>
+            <span class="f-type" id="ship-cap" style="font-size:26px;text-align:center;">1</span>
+            <span class="f-type" id="ship-str" style="font-size:26px;text-align:center;">Weak</span>
+          </div>
+          <p class="f-fast" id="ship-desc" style="font-size:24px;line-height:normal;width:546px;color:var(--lights);margin:44px 0 0;"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 7 — Final Page (254:1225) =============================== -->
+    <section class="screen" data-screen="f7" style="background:transparent;cursor:pointer;" data-action="restart">
+      <div class="mapworld abs" style="left:1634px;top:93px;width:120px;height:112px;"><div class="mw-inner"><img src="Assets/2.images/worldmap.png" alt="" /></div></div>
+      <div class="abs" style="left:91px;top:93px;width:949px;color:var(--lights);">
+        <div class="abs" style="left:60px;top:-2px;width:907px;">
+          <p class="f-fast" style="font-size:68px;line-height:normal;margin:0;">Lets Set Sail, You're Clear.</p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;"><br />In order to start your journey and set sail, follow these next four steps.</p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;"><br />1- Go to Log Pose Tavern, Yonagumi Island Harbor, Japan.</p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">2- Write down the correct code you typed in order to finalize the purchase of your first pirate ship.</p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">3- Show your receipt and take charge of your new ship.</p>
+          <p class="f-type" style="font-size:32px;line-height:normal;margin:0;">4- Set sail, you are now ready to start your journey.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Map/World button overlay: Screen/MacBook3 (dot-game3). #141418 50% + 40.6px blur. -->
+    <div class="abs" id="mac-overlay" style="inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,20,24,0.5);backdrop-filter:blur(40.6px);-webkit-backdrop-filter:blur(40.6px);z-index:60;cursor:pointer;">
+      <img src="Assets/2.images/Screen%3AMacBook/Screen/dot-game3.png" alt="" style="width:1728px;height:1117px;object-fit:contain;" />
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const CONFIG = { flow:['f1','f2','f3','f4','f5','f6','f7'], codeLength:6 };
+  const $  = (s,r=document) => r.querySelector(s);
+  const $$ = (s,r=document) => [...r.querySelectorAll(s)];
+
+  const canvas = $('#canvas');
+  function scaleCanvas(){ canvas.style.transform = `scale(${Math.min(innerWidth/1728, innerHeight/1117)})`; }
+  addEventListener('resize', scaleCanvas); scaleCanvas();
+
+  let index = 0;
+  function go(id){
+    index = CONFIG.flow.indexOf(id);
+    $$('.screen').forEach(s => s.classList.toggle('is-active', s.dataset.screen === id));
+    onEnter(id);
+  }
+  function next(){ if (index < CONFIG.flow.length - 1) go(CONFIG.flow[index + 1]); }
+  function restart(){ resetCode(); resetForm(); resetF4(); truePathStage = 0; closeOverlay(); go(CONFIG.flow[0]); }
+
+  function playVideo(sel){ const v = $(sel); if (v){ try { v.currentTime = 0; } catch(e){} v.play().catch(()=>{}); } }
+
+  /* Per-screen video lock: only the active screen's video plays — always unmuted,
+     can't be muted, can't be paused. Leaving the screen turns it off. */
+  let lockedVid = null, lockH = null, audioUnlocked = false;
+  function unlockVideo(){
+    if (!lockedVid) return;
+    lockedVid.removeEventListener('pause', lockH.p);
+    lockedVid.removeEventListener('volumechange', lockH.v);
+    lockedVid.pause(); try { lockedVid.currentTime = 0; } catch(e){}
+    lockedVid = null; lockH = null;
+  }
+  function lockVideo(sel){
+    unlockVideo();
+    const v = $(sel); if (!v) return;
+    const p = () => { if (v.paused) v.play().catch(()=>{}); };       // can't be paused
+    const vol = () => { if (audioUnlocked && v.muted) v.muted = false; };  // can't be muted (once audio is on)
+    // start muted so it autoplays with no interaction; unmute once audio is unlocked
+    v.muted = !audioUnlocked; v.volume = 1;
+    v.addEventListener('pause', p); v.addEventListener('volumechange', vol);
+    try { v.currentTime = 0; } catch(e){}
+    v.play().catch(()=>{});
+    lockedVid = v; lockH = { p, v: vol };
+  }
+  // first interaction unlocks audio and unmutes the active video from then on
+  ['pointerdown','keydown','touchstart'].forEach(ev =>
+    addEventListener(ev, () => { audioUnlocked = true; if (lockedVid){ lockedVid.muted = false; lockedVid.play().catch(()=>{}); } }, { passive:true }));
+
+  const GIF = 'Assets/2.images/Screen%3AMacBook/map.gif';
+  function onEnter(id){
+    if (id === 'f1') lockVideo('#f1-video');
+    else if (id === 'f2') {
+      lockVideo('#f2-video');                                 // f1 video off, f2 video on
+      shuffleDots();                                          // randomise dot positions each entry
+      const d = $('#f2-dots'); d.classList.remove('run'); void d.offsetWidth; d.classList.add('run');
+      const ov = $('#f2-overlay'); if (ov) ov.style.display = 'none';   // clear any open overlay
+    }
+    else unlockVideo();                                       // no video on any other screen
+    scrollBgEnter(id);                                         // shared scroll-video backdrop (f3–f7)
+    if (id === 'f3') f3Enter();
+  }
+
+  /* shared scroll-video backdrop across the 5 ex-#920000 frames. One continuous timeline
+     split into equal legs; entering a frame seeks to that leg's start and plays forward to
+     its end, then holds. f7's leg ends on the video's final frame. */
+  const SCROLL_FRAMES = ['f3','f4','f5','f6','f7'];
+  const scrollBg = $('#scrollbg');
+  let sbDur = 0, sbTick = null;
+  scrollBg.addEventListener('loadedmetadata', () => { sbDur = scrollBg.duration; });
+  const sbMark = i => sbDur * i / SCROLL_FRAMES.length;       // checkpoints 0..N of the duration
+  function scrollBgEnter(id){
+    const i = SCROLL_FRAMES.indexOf(id);
+    if (i < 0){ if (sbTick){ scrollBg.removeEventListener('timeupdate', sbTick); sbTick = null; }
+      scrollBg.pause(); scrollBg.style.display = 'none'; return; }
+    scrollBg.style.display = 'block';
+    if (!sbDur){ scrollBg.addEventListener('loadedmetadata', () => scrollBgEnter(id), { once:true }); return; }
+    const start = sbMark(i), end = Math.min(sbMark(i + 1), sbDur - 0.04);
+    if (sbTick){ scrollBg.removeEventListener('timeupdate', sbTick); sbTick = null; }
+    try { scrollBg.currentTime = start; } catch(e){}
+    sbTick = () => { if (scrollBg.currentTime >= end){ scrollBg.pause(); try { scrollBg.currentTime = end; } catch(e){}
+      scrollBg.removeEventListener('timeupdate', sbTick); sbTick = null; } };
+    scrollBg.addEventListener('timeupdate', sbTick);
+    scrollBg.play().catch(()=>{});
+  }
+
+  /* frame 3 — Screen/MacBook state machine (dot-game gif -> dot-game2 -> dot-game3
+     -> [fold click] world-map -> fold -> next). Cross-dissolve via inline durations. */
+  const f3Timers = [];
+  let f3Folding = false, f3Ready = false;
+  function fade(sel, ms){ const el = $(sel); el.style.transitionDuration = ms + 'ms'; void el.offsetWidth; el.style.opacity = '1'; }
+  function f3Enter(){
+    f3Timers.forEach(clearTimeout); f3Timers.length = 0;
+    f3Folding = false; f3Ready = false;
+    ['#f3-game2','#f3-game3','#f3-worldmap','#f3-fold'].forEach(s => $(s).style.opacity = '0');
+    $('#f3-gif-wrap').style.opacity = '1';
+    $('#f3-gif').src = GIF + '?t=' + Date.now();             // replay unroll from frame 0
+    f3Timers.push(setTimeout(() => fade('#f3-game2', 1200), 2000));   // 2000ms delay, 1200ms ease-in
+    f3Timers.push(setTimeout(() => { fade('#f3-game3', 300); f3Ready = true; }, 2000 + 1200 + 300)); // +300ms, 300ms ease-in
+  }
+  function f3Fold(){
+    if (!f3Ready || f3Folding) return;
+    f3Folding = true;
+    fade('#f3-worldmap', 500);                                // dissolve to world-map, 500ms ease-in
+    f3Timers.push(setTimeout(() => fade('#f3-fold', 400), 500)); // smart-animate to fold, 400ms ease-in
+    f3Timers.push(setTimeout(next, 500 + 400 + 200));
+  }
+  $('#f3').addEventListener('click', f3Fold);
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-action]'); if (!el) return;
+    const a = el.dataset.action;
+    if (a === 'next') next(); else if (a === 'restart') restart();
+  });
+
+  /* frame 1 — Enter reveals the fields; click each to fill; Enter again proceeds */
+  let f1Revealed = false, userClicked = false, passClicked = false;
+  function resetForm(){
+    f1Revealed = false; userClicked = false; passClicked = false;
+    $('#f1-enter').classList.remove('ready');
+    $('#f1-fields').style.display = 'none';
+    $('#fld-user .val').textContent = 'X _____________';
+    $('#fld-pass .val').textContent = 'X _____________';
+  }
+  $('#f1-enter').addEventListener('click', () => {
+    const v = $('#f1-video'); if (v) v.play().catch(()=>{});   // gesture forces playback (kills triangle)
+    if (!f1Revealed) { f1Revealed = true; $('#f1-fields').style.display = 'block'; }
+    else if (userClicked && passClicked) { next(); }   // only after both fields filled
+  });
+  function syncReady(){ $('#f1-enter').classList.toggle('ready', userClicked && passClicked); }
+  $('#fld-user').addEventListener('click', (e) => { e.stopPropagation(); userClicked = true; $('#fld-user .val').textContent = 'X Yotam Kanarek'; syncReady(); });
+  $('#fld-pass').addEventListener('click', (e) => { e.stopPropagation(); passClicked = true; $('#fld-pass .val').textContent = 'X xxxxxxxxxxxx'; syncReady(); });
+
+  /* frame 2 — dots open Source/Overlays. dot 0 = True Path; dots 1-7 = Decoy 1-7.
+     Decoy: click returns straight to frame 2. True Path: 2 parts, then -> frame 3. */
+  const OV = 'Assets/2.images/Source%3AOverlays/Overlay/';
+  const TRUE_DOT = 0;
+  const overlay = $('#f2-overlay'), ovImg = $('#f2-overlay-img');
+  let truePathStage = 0;
+  function closeOverlay(){ overlay.style.display = 'none'; }
+  function openOverlay(idx){
+    if (idx === TRUE_DOT){ truePathStage = 0; ovImg.src = OV + 'True%20Path.png'; overlay.dataset.kind = 'true'; }
+    else { ovImg.src = OV + 'Decoy%20' + idx + '.png'; overlay.dataset.kind = 'decoy'; }
+    overlay.style.display = 'flex';
+  }
+  /* scatter the 8 dots to fresh non-overlapping spots within the 909x767 play area */
+  function shuffleDots(){
+    const dots = $$('#f2-dots .gdot'), W = 909, H = 767, S = 100, placed = [];
+    dots.forEach(d => {
+      let x, y, tries = 0;
+      do { x = Math.random()*(W-S); y = Math.random()*(H-S); tries++; }
+      while (tries < 60 && placed.some(p => Math.abs(p.x-x) < S && Math.abs(p.y-y) < S));
+      placed.push({x,y}); d.style.left = x + 'px'; d.style.top = y + 'px';
+    });
+  }
+  $$('#f2-dots .gdot').forEach(d => d.addEventListener('click', (e) => { e.stopPropagation(); openOverlay(+d.dataset.dot); }));
+  overlay.addEventListener('click', () => {
+    if (overlay.dataset.kind === 'true'){
+      if (truePathStage === 0){ truePathStage = 1; ovImg.src = OV + 'True%20Path%20Part%202.png'; }
+      else { closeOverlay(); next(); }     // True Path complete -> frame 3
+    } else { closeOverlay(); }             // Decoy -> back to frame 2 to try again
+  });
+
+  /* frame 4 landmark dots (283:968) — single Dot/dot.png, rows 2,1,2,1,2,1,2 flipped */
+  const grid = $('#f4-targets'); const f4Dots = [];
+  [2,1,2,1,2,1,2].forEach((row,i) => {
+    const c = document.createElement('div');
+    c.style.cssText = `grid-column:${i+1};grid-row:${row};display:flex;align-items:center;justify-content:center;transform:scaleY(-1);`;
+    c.innerHTML = '<div class="dot4"><img src="Assets/2.images/Dot/dot.png" alt=""/></div>';
+    grid.appendChild(c);
+    f4Dots[i] = c.querySelector('.dot4');   // index 0..6 == anchor 0..6 (left -> right)
+  });
+
+  /* ship rides the invisible track: each marked word advances it to the next anchor
+     (computed from the landmarks grid). After the 7th it runs to the path end, parks
+     1s and fades out. The parked anchor dot lights to 100% beneath the ship. */
+  const F4_ANCHORS = [[187,921],[313,783],[439,921],[565,783],[691,921],[816,783],[942,921]];
+  const SHIP_START = [-30,985], SHIP_END = [1360,905];
+  const shipEl = $('#f4-ship');
+  let f4Step = 0, shipPos = SHIP_START.slice();
+  // bow points right in the sprite, so heading 0deg == bow-right; atan2 maps directly
+  function faceShip(toX,toY){
+    const deg = Math.atan2(toY - shipPos[1], toX - shipPos[0]) * 180 / Math.PI;
+    shipEl.style.transform = `translate(-50%,-50%) rotate(${deg}deg)`;
+  }
+  function moveShip(x,y){ faceShip(x,y); shipEl.style.left = x + 'px'; shipEl.style.top = y + 'px'; shipPos = [x,y]; }
+  function advanceShip(){
+    if (f4Step >= F4_ANCHORS.length) return;
+    moveShip(F4_ANCHORS[f4Step][0], F4_ANCHORS[f4Step][1]);        // turn toward + sail to anchor
+    if (f4Dots[f4Step]) f4Dots[f4Step].classList.add('lit');       // dot 100% under ship
+    f4Step++;
+    if (f4Step === F4_ANCHORS.length){                             // all 7 -> finish run
+      setTimeout(() => {
+        moveShip(SHIP_END[0], SHIP_END[1]);                        // turn toward + sail to path end
+        setTimeout(() => { shipEl.style.opacity = '0'; }, 950);    // park, fade to 0 over 1s
+      }, 950);
+    }
+  }
+  function resetShip(){
+    f4Step = 0; shipEl.style.opacity = '1'; shipPos = SHIP_START.slice();
+    shipEl.style.left = SHIP_START[0] + 'px'; shipEl.style.top = SHIP_START[1] + 'px';
+    faceShip(F4_ANCHORS[0][0], F4_ANCHORS[0][1]);                  // point toward first anchor
+    f4Dots.forEach(d => d && d.classList.remove('lit'));
+  }
+  /* UI/Pip words: hover shows the highlight, click locks it (Default) and reveals the
+     matching word in the right-side answer list. */
+  const norm = s => s.trim().toLowerCase();
+  $$('#f4-scroll .mark').forEach(m => m.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (m.classList.contains('locked')) return;          // each word advances the ship once
+    m.classList.add('locked');
+    const r = $$('.rword').find(w => w.dataset.word === norm(m.textContent));
+    if (r) r.classList.add('show');
+    advanceShip();
+  }));
+  function resetF4(){
+    $$('#f4-scroll .mark').forEach(m => m.classList.remove('locked'));
+    $$('.rword').forEach(w => w.classList.remove('show'));
+    resetShip();
+  }
+
+  /* frame 5 — Game/Word Highlight. Code 311253 spells NEEDLE (N,E,E,D,L,E).
+     Wrong digit -> straight back to frame 2. Correct code -> word7 -> (400ms) word8
+     -> (300ms) word9, dissolving in the Continue button (the only path to f6). */
+  const SLOT_X = [149,297,446,594,744,892];
+  const EXPECT = ['3','1','1','2','5','3'];
+  const LETTERS = ['N','E','E','D','L','E'];
+  let pos = 0; const digitsLayer = $('#codeDigits'); const cont = $('#code-continue');
+  function slotSpan(ch,i){
+    return `<span class="abs f-fast" style="left:${SLOT_X[i]}px;top:503px;width:93px;height:74px;display:flex;align-items:center;justify-content:center;font-size:48px;color:var(--lights);">${ch}</span>`;
+  }
+  function renderDigits(){                           // digits 3-1-1-2-5-3 appear as typed (Fasthand)
+    digitsLayer.innerHTML = EXPECT.slice(0,pos).map((ch,i) => slotSpan(ch,i)).join('');
+  }
+  function revealNeedle(){                           // all 6 in -> transform to NEEDLE (Fasthand)
+    digitsLayer.innerHTML = LETTERS.map((ch,i) => slotSpan(ch,i)).join('');
+  }
+  function resetCode(){
+    pos = 0; digitsLayer.innerHTML = '';
+    $('#codeKeys').style.display = ''; $('#codeSlots').style.display = '';
+    cont.style.display = 'none'; cont.style.opacity = '0';
+  }
+  function codeComplete(){
+    setTimeout(() => {                               // beat after 6th digit, then -> NEEDLE
+      revealNeedle();
+      setTimeout(() => {                             // NEEDLE holds 5s, then Continue page
+        $('#codeKeys').style.display = 'none';
+        $('#codeSlots').style.display = 'none';
+        cont.style.display = 'flex'; void cont.offsetWidth; cont.style.opacity = '1';
+      }, 5000);
+    }, 400);
+  }
+  $$('#codeKeys .key').forEach(k => k.addEventListener('click', () => {
+    if (pos >= 6) return;
+    if (k.dataset.key === EXPECT[pos]) { pos++; renderDigits(); if (pos === 6) codeComplete(); }
+    else { resetCode(); go('f2'); }    // wrong digit -> back to frame 2
+  }));
+
+  /* frame 6 — Ship/Frame 5 variants; arrows cycle, never advance */
+  const SF = 'Assets/2.images/Ship%3AFrame/';
+  const ships = [
+    { name:'Barrel',      img:'Barrel.png',      x:280, y:160, w:125, h:125, price:'100', cap:'1',     str:'Weak', desc:"Sailing in a wooden barrel is a desperate fool's gamble, landlubber. Every cruel wave tosses you blindly while you sit crammed inside like a salted herring. You have no sail nor wheel, leaving you at the mercy of the tide dragging you to parts unknown. Still, bobbing in a stinking cask easily beats dangling from a hangman's rope!" },
+    { name:'Sloop',       img:'ship.png',        x:249, y:92,  w:187, h:222, price:'1K',  cap:'2-4',   str:'Fine', desc:"Boarding a single-masted sloop is like saddling a swift wind-hound, landlubber. She catches every breeze, darting across the waves so fast your stomach stays behind. Her shallow draft lets us slip into hidden coves where heavy navy warships run aground. The deck is cramped and soaked in sea spray, but her wicked speed makes her a true pirate's dream!" },
+    { name:'Schooner',    img:'Schooner.png',    x:174, y:32,  w:301, h:302, price:'10K', cap:'2-4',   str:'Fine', desc:"A schooner's twin masts slice the wind like a sharp cutlass, landlubber. Her clever sails let us cut close to the breeze, making it easy to run down fat merchantmen. The deck pitches wildly beneath your boots, yet she glides over the surf with terrifying grace. Packed with just enough cannons and cutthroats, she's a beautiful beast built strictly for plunder!" },
+    { name:'Brigantines', img:'Brigantines.png', x:200, y:47,  w:287, h:287, price:'10M', cap:'6-10',  str:'Fine', desc:"Step aboard a brigantine, landlubber, and feel the power of a true two-masted hunter. Her square sails catch the gale, letting her turn faster than a startled gull to dodge navy patrols. Her thick timbers groan as she cuts the swell, packing enough iron cannons to splinter a merchant's hull. She's a sturdy floating fortress built for a proper pirate's war!" },
+    { name:'Galleons',    img:'Galleons.png',    x:165, y:23,  w:328, h:328, price:'10B', cap:'20-40', str:'Fine', desc:"Boarding a mighty galleon is like commanding a floating wooden castle, landlubber. She catches the wind slowly, sailing as heavy as a slumbering leviathan. Yet, her massive broadsides can blow a royal warship straight to Davy Jones. It takes an army of cutthroats to run her, but from that high deck, you rule the sea!" }
+  ];
+  let shipIdx = 0;
+  const pipHost = $('#ship-pips');
+  pipHost.innerHTML = ships.map(() => '<span style="width:15px;height:15px;border-radius:50%;"></span>').join('');
+  const pipEls = $$('#ship-pips span');
+  function renderShip(){
+    const s = ships[shipIdx];
+    const img = $('#ship-img');
+    img.src = SF + s.img;
+    img.style.cssText = `position:absolute;left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px;object-fit:contain;`;
+    $('#ship-name').textContent  = s.name;
+    $('#ship-price').textContent = s.price;
+    $('#ship-cap').textContent   = s.cap;
+    $('#ship-str').textContent   = s.str;
+    $('#ship-desc').textContent  = s.desc;
+    pipEls.forEach((p,i) => p.style.background = (i === shipIdx) ? '#F7F2EB' : 'rgba(247,242,235,0.2)');
+  }
+  function shipStep(dir,e){ e.stopPropagation(); shipIdx = (shipIdx + dir + ships.length) % ships.length; renderShip(); }
+  $('#ship-next').addEventListener('click', (e) => shipStep(1,e));
+  $('#ship-prev').addEventListener('click', (e) => shipStep(-1,e));
+  renderShip();
+
+  /* Map/World small button -> Screen/MacBook3 overlay; click overlay to close */
+  const macOv = $('#mac-overlay');
+  $$('.mapworld').forEach(b => { b.style.cursor = 'pointer';
+    b.addEventListener('click', (e) => { e.stopPropagation(); macOv.style.display = 'flex'; }); });
+  macOv.addEventListener('click', (e) => { e.stopPropagation(); macOv.style.display = 'none'; });
+
+  go(CONFIG.flow[0]);
+})();
+</script>
+</body>
+</html>

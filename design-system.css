@@ -1,0 +1,309 @@
+/* ============================================================
+   PROJECT ROGER — DESIGN SYSTEM
+   "Dead Reckoning" — analog, worn, physical. Every pixel
+   feels found, not made.
+   ============================================================ */
+
+
+/* ── 1. TOKENS ─────────────────────────────────────────────── */
+:root {
+
+  /* Core palette */
+  --lights:        #f7f2eb;   /* parchment white — primary text + UI */
+  --ink-darks:     #070d1e;   /* deep navy black — backgrounds, inversions */
+  --red:           #920000;   /* punishment red — wrong input, failure flash */
+  --amber-glow:    rgba(212,175,55,0.6);  /* brass/gold — seals, locks, compass */
+  --blood:         rgba(146,0,0,0.85);    /* punishment overlay — failure moments */
+  --panel:         rgba(53,74,98,0.8);    /* glass panel background */
+  --panel-border:  rgba(247,242,235,0.2); /* glass panel border */
+
+  /* Typography scale */
+  --fs-display:  68px;   /* Fasthand — f6 hero header */
+  --fs-h1:       64px;   /* Fasthand — f4 section titles */
+  --fs-h2:       50px;   /* Fasthand — f4/f5 frame titles */
+  --fs-h3:       48px;   /* Fasthand — f2 sidebar header */
+  --fs-body-lg:  32px;   /* American Typewriter — primary body */
+  --fs-body-md:  26px;   /* American Typewriter — secondary body, labels */
+  --fs-body-sm:  24px;   /* American Typewriter / Accord — captions, lists */
+  --fs-ui:       16px;   /* American Typewriter — UI micro-labels */
+  --fs-code:     48px;   /* American Typewriter — code slots */
+
+  /* Motion timing */
+  --t-instant:   80ms;
+  --t-fast:      200ms;
+  --t-mid:       400ms;
+  --t-slow:      800ms;
+  --t-crawl:     1200ms;
+
+  /* Easing library */
+  --ease-out:       cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);   /* bouncy snap */
+  --ease-in-hard:   cubic-bezier(0.7, 0, 1, 1);           /* sharp pull */
+  --ease-punish:    cubic-bezier(0.36, 0.07, 0.19, 0.97); /* shake feel */
+
+  /* Vignette intensities (used by JS to swap on frame enter/failure) */
+  --vignette-calm:    rgba(0,0,0,0.35);   /* f6, f7 — relief */
+  --vignette-neutral: rgba(0,0,0,0.55);   /* f1, f3, f4 — default */
+  --vignette-dread:   rgba(0,0,0,0.75);   /* f2, f5 — tension */
+  --vignette-punish:  rgba(0,0,0,0.90);   /* failure flash peak */
+
+  /* Layer z-index stack */
+  --z-scrollbg:    0;
+  --z-content:     1;
+  --z-ship:        5;
+  --z-location-btn:10;
+  --z-map-widget:  20;
+  --z-overlay:     50;
+  --z-grain:       90;
+  --z-vignette:    91;
+  --z-cursor:      99;
+  --z-transition:  100;
+}
+
+
+/* ── 2. TYPOGRAPHY ─────────────────────────────────────────── */
+
+/*
+  FASTHAND  — headers, titles, hero text
+  Use for: emotional declarations, section openers, dramatic moments
+  Character: handwritten urgency, like a captain's log entry
+
+  AMERICAN TYPEWRITER — body, data, instructions
+  Use for: story text, instructions, labels, form fields
+  Character: mechanical, deliberate, slightly worn — a ship's manifest
+
+  ACCORD ALTERNATE — list items, quiet UI
+  Use for: word lists, secondary navigation, fine print
+  Character: condensed, official, like a naval ledger
+*/
+
+.f-fast   { font-family: 'Fasthand', cursive; }
+.f-type   { font-family: 'American Typewriter', 'Rockwell', Georgia, serif; }
+.f-accord { font-family: 'Accord Alternate', system-ui, sans-serif; font-weight: 300; }
+
+
+/* ── 3. ATMOSPHERE LAYERS ──────────────────────────────────── */
+
+/*
+  These are applied globally via #canvas::before (grain) and
+  #canvas::after (vignette). Both are pointer-events:none so
+  they never block clicks.
+
+  Grain: SVG turbulence noise — makes every frame feel physical,
+  like old film or aged paper. Never turns off.
+
+  Vignette: radial dark-to-transparent gradient. Intensity is
+  swapped by JS (via --vignette-current) on every frame enter
+  and on failure/success events.
+*/
+
+/* Grain overlay — applied to #canvas::before in main CSS */
+/* SVG filter string for grain:
+   <filter id='grain'><feTurbulence type='fractalNoise'
+   baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/>
+   <feColorMatrix type='saturate' values='0'/>
+   </filter> */
+
+/* Vignette — applied to #canvas::after in main CSS */
+/* radial-gradient(ellipse at center,
+     transparent 40%,
+     var(--vignette-current, var(--vignette-neutral)) 100%) */
+
+
+/* ── 4. MOTION PRINCIPLES ──────────────────────────────────── */
+
+/*
+  Every animation in Project Roger follows one rule:
+  motion must mean something narratively.
+
+  ENTER animations: elements arrive from where they "live"
+    — text from left (like being read), numbers from above
+      (like falling into place), buttons from the horizon line.
+
+  EXIT animations: elements leave toward failure or success
+    — failure = downward drag, red flash, collapse
+    — success = upward release, amber glow, expansion
+
+  HOVER states: always suggest physical interaction
+    — buttons feel pressable (subtle scale-down on active)
+    — headers dissolve into smoke (curiosity reward)
+    — interactive dots drift and pulse (alive, not static)
+
+  TRANSITIONS between frames have individual personalities:
+    f1→f2: flood (water rising from center)
+    f2→f3: sink (pulled underwater, f3 rises)
+    f3→f4: unfold (horizontal split, chest opening)
+    f4→f5: glitch (telegraph static wipe)
+    f5→f6: wax seal (stamp + peel)
+    f6→f7: light burst (white flash, calm arrival)
+    failure→f2: blood flash + crash
+    restart→f1: scroll video scrubs to 0, black fade, fresh start
+*/
+
+
+/* ── 5. COMPONENT SPECS ────────────────────────────────────── */
+
+/*
+  BUTTONS
+  — Border: 2px solid var(--lights)
+  — Radius: 17px
+  — Font: American Typewriter, var(--fs-body-lg)
+  — Default bg: transparent
+  — Hover (ready state): bg var(--lights), color var(--ink-darks)
+  — Active: scale(0.97) — feels physically pressed
+  — Transition: var(--t-fast) var(--ease-out)
+  — Disabled visual: color rgba(--lights, 0.35), no hover effect
+
+  GLASS PANELS (f2 container, f5 keypad keys)
+  — Background: var(--panel)
+  — Border: 2px solid var(--panel-border)
+  — Radius: 25px (large panels), 12px (small keys)
+  — Backdrop-filter: blur(20px)
+  — Hover (keys): filter brightness(1.25), var(--t-fast)
+  — Active (keys): scale(0.95) + brightness(1.4)
+
+  MARK HIGHLIGHTS (f4 words)
+  — Default: background rgba(255,217,0,0) — invisible
+  — Hover: background rgba(255,217,0,0.6)
+  — Locked: background rgba(255,217,0,0.4) — permanent
+  — Transition: 200ms linear
+  — On lock: wax seal micro-animation (see animation specs)
+
+  CODE SLOTS (f5)
+  — Dimensions: 93px wide, centered in slot
+  — Font: American Typewriter, var(--fs-code)
+  — Color: var(--lights)
+  — Entry animation: split-flap roll-in from above
+  — Correct full code: NEEDLE flicker-decode, then amber glow pulse
+  — Wrong digit: eject upward + opacity:0, then punishment sequence
+
+  WORD LIST (f4 right panel)
+  — Hidden state: clip-path inset(0 100% 0 0) — fully clipped
+  — Reveal: clip-path inset(0 0% 0 0) — left-to-right burn-in
+  — Duration: var(--t-slow), var(--ease-out)
+  — Font: Accord Alternate, var(--fs-body-sm)
+  — Color: var(--lights)
+
+  SHIP (f4 track + f6 carousel)
+  — Track movement: transition left/top 0.9s ease-in-out
+  — Wake trail: 3 ghost dots at previous positions, opacity 0.4→0 over 800ms
+  — f6 carousel swap: exit translateX(-100%)+opacity:0, enter translateX(100%)→0
+  — f6 launch: scale(1)→scale(1.08)→scale(0), 600ms
+
+  DOTS (f2 sonar + f4 landmarks)
+  — f2: sonarPing — scale 0.45→1→0.45, opacity 0.1→0.5→0.1, 6s cycle
+  — f2 drift: slow sinusoidal random walk, 12–20s cycle per dot
+  — f4: pulse — opacity 0.1→0.5→0.1, 1.7s cycle
+  — f4 lit (ship parked): animation none, opacity 1
+
+  MAP WIDGET (f4/f5/f6/f7 top-right)
+  — Size: 120×112px (collapsed), expands on hover
+  — Transition: transform 0.3s ease-out
+  — Filter: sepia(0.3) — aged cartography feel
+
+  CUSTOM CURSOR (global)
+  — Shape: SVG compass cross / needle, ~24×24px
+  — Base rotation: 1 full turn / 4s, linear infinite
+  — On interactive hover: speed up to 0.8s
+  — On danger hover (decoy dots): erratic 0.2–0.5s random speed
+  — CSS: cursor:none on body, absolutely positioned #roger-cursor
+*/
+
+
+/* ── 6. FRAME VIGNETTE MAP ─────────────────────────────────── */
+/*
+  f1 — neutral   (entering, curious, not yet afraid)
+  f2 — dread     (thalassophobia, maximum tension)
+  f3 — neutral   (map reveal, transitional)
+  f4 — neutral   (reading, focused)
+  f5 — dread     (code puzzle, high stakes)
+  f6 — calm      (reward, ship selection, earned)
+  f7 — calm      (triumph, final, the sea is peaceful)
+
+  failure → punish (peaks then snaps back to dread as f2 loads)
+  restart  → punish briefly, then neutral as f1 loads
+*/
+
+
+/* ── 7. SCROLL VIDEO LEG MAP ───────────────────────────────── */
+/*
+  Total duration: 10s (stormy → calm)
+  Leg split: 5 equal legs of 2s each
+
+  f3: 0s  → 2s   (still stormy — just entered the sea)
+  f4: 2s  → 4s   (some chop — finding your bearing)
+  f5: 4s  → 6s   (calming — you decoded something)
+  f6: 6s  → 8s   (calm — you earned your ship)
+  f7: 8s  → 10s  (full calm — you made it)
+
+  On failure: scrub to current frame's leg start (the storm holds)
+  On restart: scrub to 0 under a black fade overlay
+*/
+
+
+/* ── 8. SMOKE DISSOLVE SPEC (Fasthand headers on hover) ────── */
+/*
+  Trigger: mouseenter on any .f-fast header element
+  Prep: JS splits text into per-character <span class="smoke-char">
+
+  Per character:
+    — translateY: 0 → -12px
+    — filter: blur(0px) → blur(5px)
+    — opacity: 1 → 0
+    — Stagger: 25ms per character, from first to last
+    — Duration per char: 350ms
+    — Easing: ease-in (accelerates like smoke rising)
+
+  On mouseleave (if still hovering mid-dissolve, reverse):
+    — Reverse stagger (last to first)
+    — filter: blur(5px) → blur(0px)
+    — opacity: 0 → 1
+    — translateY: -12px → 0
+    — Easing: var(--ease-out)
+
+  Note: Do NOT apply to interactive buttons — only decorative
+  display headers. Apply to: f4 "A New Era Is Calling.",
+  f4 "The Sea Is The Great Equalizer", f4 "How To Enter The Race",
+  f5 "Code Word.", f6 "Explore Your Ships", f7 hero header.
+*/
+
+
+/* ── 9. TYPEWRITER SPEC (American Typewriter body text) ─────── */
+/*
+  Trigger: frame entry (onEnter event)
+  Method: JS reveals characters using requestAnimationFrame loop
+
+  Speed: 22ms per character
+  Paragraph pause: 180ms between <p> tags
+
+  Ink-wet effect: on character arrival, that character briefly gets
+    text-shadow: 0 0 8px rgba(247,242,235,0.6)
+    fading to none over 400ms — the ink is still wet
+
+  Pre-highlighted marks: .mark spans arrive already at
+    background: rgba(255,217,0,0.15) — someone circled these
+    before you got to the document
+
+  Do NOT apply to: headers (smoke dissolve owns those),
+  buttons, labels, the word list (burn-in owns that),
+  code slots (split-flap owns those).
+*/
+
+
+/* ── 10. OPEN QUESTIONS (fill before implementation) ────────── */
+/*
+  [ ] f7 final page content — what exact text/info appears?
+      (currently empty div in index.html)
+  [ ] Location button behavior — does it open a text input?
+      What is the correct answer? What happens on wrong answer?
+  [ ] f2 true path overlay content — what do the overlay images show?
+      (referenced as True Path.png + True Path Part 2.png)
+  [ ] Ship page hidden dots — where are the two random dots placed?
+      Which triggers success (f7) and which triggers full restart?
+  [ ] Scroll video — needs watermark cropped before atmosphere work
+  [ ] Entrance video (f1) — same watermark issue, same fix needed
+  [ ] Audio — is any sound/music planned? (ocean ambience, click SFX)
+      This changes the dread/calm emotional delivery significantly
+  [ ] "31.12 ... 53" hint on f2 — is this the only hidden clue or
+      are there others scattered across frames?
+*/
